@@ -2,11 +2,11 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { CommandOSApp } from "@/components/CommandOSApp";
 import { getConnectorReadiness } from "@/lib/adapters";
-import { readStore } from "@/lib/store";
+import { readStore, sanitizeStateForClient } from "@/lib/store";
 
 async function CommandOSLoader() {
   await connection();
-  const state = await readStore();
+  const state = sanitizeStateForClient(await readStore());
   const envReadiness = getConnectorReadiness();
   return <CommandOSApp initialState={state} initialEnvReadiness={envReadiness} />;
 }

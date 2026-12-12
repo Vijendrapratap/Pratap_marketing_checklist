@@ -51,7 +51,6 @@ async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
 
 export function CommandOSApp({
   initialState,
-  initialEnvReadiness,
 }: CommandOSAppProps) {
   const [state, setState] = useState<CommandOSState>(initialState);
   const [activeTab, setActiveTab] = useState<TabId>("mission");
@@ -85,34 +84,39 @@ export function CommandOSApp({
     (q) => q.doneCount < q.targetCount
   ).length;
 
-  const tabs: { id: TabId; label: string; badge?: number; icon: React.ReactNode }[] = [
+  const tabs: { id: TabId; label: string; mobileLabel: string; badge?: number; icon: React.ReactNode }[] = [
     {
       id: "mission",
       label: "Dashboard",
+      mobileLabel: "Today",
       badge: remainingTasks,
       icon: <LayoutGrid className="h-4 w-4" />,
     },
     {
       id: "radar",
       label: "Radar",
+      mobileLabel: "Radar",
       badge: inboxRadarCount,
       icon: <Radar className="h-4 w-4" />,
     },
     {
       id: "studio",
       label: "Studio",
+      mobileLabel: "Ideas",
       badge: ideaCount,
       icon: <Layers className="h-4 w-4" />,
     },
     {
       id: "engage",
       label: "Outreach",
+      mobileLabel: "Outreach",
       badge: remainingOutreach,
       icon: <Send className="h-4 w-4" />,
     },
     {
       id: "accounts",
       label: "Setup",
+      mobileLabel: "Setup",
       icon: <Settings2 className="h-4 w-4" />,
     },
   ];
@@ -164,32 +168,34 @@ export function CommandOSApp({
         Skip to main content
       </a>
 
-      {/* Clean Life-OS Header */}
-      <header className="max-w-6xl w-full mx-auto px-4 sm:px-6 pt-6 pb-3 no-print">
-        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div className="flex items-start gap-3.5">
-            <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-[#38BDF8] via-[#FACC15] to-[#FB923C] border border-[var(--ink)]/20 flex items-center justify-center shadow-sm shrink-0">
+      {/* Clean Mobile-First Header */}
+      <header className="max-w-6xl w-full mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-2 sm:pb-3 no-print">
+        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 sm:h-11 sm:w-11 rounded-2xl bg-gradient-to-br from-[#38BDF8] via-[#FACC15] to-[#FB923C] border border-[var(--ink)]/20 flex items-center justify-center shadow-sm shrink-0">
               <Zap className="h-5 w-5 text-[var(--ink)] fill-[#FDE047]" />
             </div>
-            <div>
-              <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--ink)] leading-none">
+            <div className="min-w-0">
+              <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--ink)] leading-none">
                 Growth OS
               </h1>
-              <p className="text-xs text-[var(--ink-muted)] mt-1.5 flex items-center gap-1.5">
-                <span>Pratap AI</span>
-                <span>/</span>
-                <span>Synthex & Codesstellar</span>
-                <span>•</span>
+              <p className="text-[11px] sm:text-xs text-[var(--ink-muted)] mt-1 truncate">
+                Pratap AI / Synthex & Codesstellar •{" "}
                 <span className="tabular-nums">{state.settings.activeDate}</span>
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Brand filter">
+          {/* Horizontal Scroll Brand Pills on Mobile */}
+          <div
+            className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0"
+            role="group"
+            aria-label="Brand filter"
+          >
             <button
               type="button"
               onClick={() => setBrandFilter("all")}
-              className={`h-8 px-3 rounded-full text-xs font-semibold border transition ${
+              className={`h-8 px-3 rounded-full text-xs font-semibold border shrink-0 transition ${
                 brandFilter === "all"
                   ? "bg-[var(--ink)] text-white border-[var(--ink)]"
                   : "bg-white text-[var(--ink-secondary)] border-[var(--rule)] hover:border-[var(--ink)]"
@@ -210,7 +216,7 @@ export function CommandOSApp({
                       ? { backgroundColor: meta.accentHex, borderColor: meta.accentHex, color: "#fff" }
                       : undefined
                   }
-                  className={`h-8 px-3 rounded-full text-xs font-semibold border inline-flex items-center gap-1.5 transition ${
+                  className={`h-8 px-3 rounded-full text-xs font-semibold border inline-flex items-center gap-1.5 shrink-0 transition ${
                     active
                       ? ""
                       : "bg-white text-[var(--ink-secondary)] border-[var(--rule)] hover:border-[var(--ink)]"
@@ -227,7 +233,8 @@ export function CommandOSApp({
           </div>
         </div>
 
-        <nav aria-label="Workspace modules" className="mt-4 flex flex-wrap items-center gap-1.5">
+        {/* Desktop Pill Tabs */}
+        <nav aria-label="Workspace modules" className="hidden md:flex mt-4 flex-wrap items-center gap-1.5">
           {tabs.map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -260,7 +267,10 @@ export function CommandOSApp({
         </nav>
       </header>
 
-      <main id="main-content" className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-4 space-y-6">
+      <main
+        id="main-content"
+        className="flex-1 max-w-6xl w-full mx-auto px-3.5 sm:px-6 py-3 sm:py-4 pb-24 md:pb-8 space-y-5"
+      >
         {errorMsg && (
           <div
             role="alert"
@@ -289,6 +299,10 @@ export function CommandOSApp({
             engagement={state.engagement}
             outreachQuotas={state.outreachQuotas}
             creators={state.creators}
+            growthSuggestions={state.growthSuggestions}
+            hasLlmKey={
+              state.apiConfig.llmProvider !== "none" && Boolean(state.apiConfig.llmApiKey)
+            }
             streakDays={state.settings.streakDays}
             rolloverMode={state.settings.rolloverMode}
             brandFilter={brandFilter}
@@ -319,6 +333,18 @@ export function CommandOSApp({
               await mutate("/api/habits", "PATCH", { habitId, dayIndex });
             }}
             onQuickCapture={handleQuickCapture}
+            onGenerateGrowthMoves={async () => {
+              await mutate("/api/growth-agent", "POST", {
+                action: "generate",
+                focusBrand: brandFilter,
+              });
+            }}
+            onAcceptGrowthMove={async (suggestionId) => {
+              await mutate("/api/growth-agent", "POST", {
+                action: "accept",
+                suggestionId,
+              });
+            }}
             onFocusTask={(task) => setFocusedTask(task)}
             onNavigateTab={(tab) => setActiveTab(tab)}
           />
@@ -409,8 +435,8 @@ export function CommandOSApp({
           <AccountsAndSettings
             settings={state.settings}
             playbooks={state.brandPlaybooks}
-            connectors={state.connectors}
-            envReadiness={initialEnvReadiness}
+            platforms={state.platforms}
+            apiConfig={state.apiConfig}
             onUpdateSettings={async (patch: {
               dailyBudgetMinutes?: number;
               rolloverMode?: RolloverMode;
@@ -420,9 +446,46 @@ export function CommandOSApp({
             onUpdatePlaybook={async (brand, patch) => {
               await mutate("/api/playbooks", "PATCH", { brand, ...patch });
             }}
+            onAddPlatform={async (input) => {
+              await mutate("/api/platforms", "POST", input);
+            }}
+            onDeletePlatform={async (id) => {
+              await mutate(`/api/platforms?id=${encodeURIComponent(id)}`, "DELETE");
+            }}
+            onSaveApiConfig={async (patch) => {
+              await mutate("/api/api-config", "PATCH", patch);
+            }}
           />
         )}
       </main>
+
+      {/* Sticky Mobile Bottom Navigation Dock */}
+      <nav
+        aria-label="Mobile navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 border-t border-[var(--rule-strong)] px-1.5 py-1.5 flex items-center justify-around shadow-[0_-4px_20px_rgba(17,24,39,0.06)] no-print"
+      >
+        {tabs.map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`relative flex-1 min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-semibold transition ${
+                active ? "text-[var(--ink)] bg-[var(--paper)]" : "text-[var(--ink-muted)]"
+              }`}
+            >
+              {tab.icon}
+              <span>{tab.mobileLabel}</span>
+              {typeof tab.badge === "number" && tab.badge > 0 && (
+                <span className="absolute top-1 right-2.5 h-4 min-w-4 px-1 rounded-full bg-[#0EA5E9] text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
+                  {tab.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
     </div>
   );
 }

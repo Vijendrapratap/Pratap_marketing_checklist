@@ -114,12 +114,12 @@ export function ContentStudio({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
           <button
             type="button"
             onClick={() => setFormatFilter("all")}
-            className={`h-8 px-3 rounded-full text-xs font-semibold border transition ${
+            className={`h-8 px-3 rounded-full text-xs font-semibold border shrink-0 transition ${
               formatFilter === "all"
                 ? "bg-[var(--ink)] text-white border-[var(--ink)]"
                 : "bg-white text-[var(--ink-secondary)] border-[var(--rule)]"
@@ -132,7 +132,7 @@ export function ContentStudio({
               key={fmt}
               type="button"
               onClick={() => setFormatFilter(fmt)}
-              className={`h-8 px-3 rounded-full text-xs font-semibold border inline-flex items-center gap-1.5 transition ${
+              className={`h-8 px-3 rounded-full text-xs font-semibold border inline-flex items-center gap-1.5 shrink-0 transition ${
                 formatFilter === fmt
                   ? "bg-[var(--ink)] text-white border-[var(--ink)]"
                   : "bg-white text-[var(--ink-secondary)] border-[var(--rule)]"

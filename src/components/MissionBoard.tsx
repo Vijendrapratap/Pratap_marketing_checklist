@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {
+  Bot,
   Briefcase,
   Check,
   Flame,
@@ -13,8 +14,10 @@ import {
   Plus,
   Radar,
   RefreshCw,
+  Sparkles,
   Trash2,
 } from "lucide-react";
+import { BrandPill } from "@/components/BrandPill";
 import {
   BRAND_META,
   type AccountId,
@@ -25,6 +28,7 @@ import {
   type DailyTask,
   type EngagementTarget,
   type ExecutionBlockId,
+  type GrowthSuggestion,
   type OutreachQuota,
   type RolloverMode,
 } from "@/types/command-os";
@@ -37,6 +41,8 @@ interface MissionBoardProps {
   engagement: EngagementTarget[];
   outreachQuotas: OutreachQuota[];
   creators: CreatorWatch[];
+  growthSuggestions: GrowthSuggestion[];
+  hasLlmKey: boolean;
   streakDays: number;
   rolloverMode: RolloverMode;
   brandFilter: BrandId | "all";
@@ -55,6 +61,8 @@ interface MissionBoardProps {
   onHandleCarryOver: (id: string, action: "promote" | "dismiss") => Promise<void>;
   onToggleHabit: (habitId: string, dayIndex: number) => Promise<void>;
   onQuickCapture: (mode: "radar" | "idea" | "task", brand: BrandId, text: string) => Promise<void>;
+  onGenerateGrowthMoves: () => Promise<void>;
+  onAcceptGrowthMove: (id: string) => Promise<void>;
   onFocusTask: (task: DailyTask) => void;
   onNavigateTab: (tab: "radar" | "studio" | "engage" | "accounts") => void;
 }
@@ -83,6 +91,8 @@ export function MissionBoard({
   engagement,
   outreachQuotas,
   creators,
+  growthSuggestions,
+  hasLlmKey,
   streakDays,
   rolloverMode,
   brandFilter,
@@ -93,6 +103,8 @@ export function MissionBoard({
   onHandleCarryOver,
   onToggleHabit,
   onQuickCapture,
+  onGenerateGrowthMoves,
+  onAcceptGrowthMove,
   onFocusTask,
   onNavigateTab,
 }: MissionBoardProps) {
@@ -106,9 +118,15 @@ export function MissionBoard({
   const [captureMode, setCaptureMode] = useState<"radar" | "idea" | "task">("radar");
   const [captureBrand, setCaptureBrand] = useState<BrandId>("synthex");
   const [captureSaved, setCaptureSaved] = useState(false);
+  const [agentLoading, setAgentLoading] = useState(false);
 
   const visibleTasks =
     brandFilter === "all" ? tasks : tasks.filter((t) => t.brand === brandFilter);
+
+  const visibleSuggestions =
+    brandFilter === "all"
+      ? growthSuggestions
+      : growthSuggestions.filter((g) => g.brand === brandFilter);
 
   const topTasks = visibleTasks.slice(0, 4);
 
@@ -171,12 +189,21 @@ export function MissionBoard({
     window.setTimeout(() => setCaptureSaved(false), 1800);
   }
 
+  async function refreshAgent() {
+    setAgentLoading(true);
+    try {
+      await onGenerateGrowthMoves();
+    } finally {
+      setAgentLoading(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* MAIN 2-COLUMN LIFE-OS GRID */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
         {/* LEFT COLUMN (7 cols) */}
-        <div className="lg:col-span-7 space-y-6">
+        <div className="lg:col-span-7 space-y-5">
           {/* TODAY SCHEDULE */}
           <section className="space-y-2.5">
             <div className="flex items-center justify-between">
@@ -185,7 +212,7 @@ export function MissionBoard({
                 <button
                   type="button"
                   onClick={() => setShowAdd((v) => !v)}
-                  className="h-8 px-3 rounded-full bg-[var(--ink)] text-white text-xs font-semibold inline-flex items-center gap-1 hover:opacity-90"
+                  className="h-9 px-3.5 rounded-full bg-[var(--ink)] text-white text-xs font-semibold inline-flex items-center gap-1 hover:opacity-90"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Add
@@ -194,7 +221,7 @@ export function MissionBoard({
                   type="button"
                   title="Reset today's routine"
                   onClick={() => void onResetDay()}
-                  className="h-8 w-8 rounded-full border border-[var(--rule-strong)] bg-white text-[var(--ink-secondary)] hover:text-[var(--ink)] inline-flex items-center justify-center"
+                  className="h-9 w-9 rounded-full border border-[var(--rule-strong)] bg-white text-[var(--ink-secondary)] hover:text-[var(--ink)] inline-flex items-center justify-center"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                 </button>
@@ -213,13 +240,13 @@ export function MissionBoard({
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   placeholder="e.g. Send 50 US executive connection requests"
-                  className="flex-1 min-w-[180px] h-9 px-3 text-sm bg-[var(--paper)] border border-[var(--rule)] rounded-xl"
+                  className="flex-1 min-w-[180px] h-10 px-3 text-sm bg-[var(--paper)] border border-[var(--rule)] rounded-xl"
                 />
                 <select
                   aria-label="Task brand"
                   value={newBrand}
                   onChange={(e) => setNewBrand(e.target.value as BrandId)}
-                  className="h-9 px-2.5 text-xs font-semibold bg-[var(--paper)] border border-[var(--rule)] rounded-xl"
+                  className="h-10 px-2.5 text-xs font-semibold bg-[var(--paper)] border border-[var(--rule)] rounded-xl"
                 >
                   <option value="synthex">Synthex</option>
                   <option value="codesstellar">Codesstellar</option>
@@ -233,20 +260,20 @@ export function MissionBoard({
                   step={5}
                   value={newMinutes}
                   onChange={(e) => setNewMinutes(Number(e.target.value) || 15)}
-                  className="w-16 h-9 px-2 text-xs text-center tabular-nums bg-[var(--paper)] border border-[var(--rule)] rounded-xl"
+                  className="w-16 h-10 px-2 text-xs text-center tabular-nums bg-[var(--paper)] border border-[var(--rule)] rounded-xl"
                 />
                 <label className="inline-flex items-center gap-1.5 text-xs text-[var(--ink-secondary)] cursor-pointer px-1">
                   <input
                     type="checkbox"
                     checked={newCore}
                     onChange={(e) => setNewCore(e.target.checked)}
-                    className="h-3.5 w-3.5 accent-[#10B981]"
+                    className="h-4 w-4 accent-[#10B981]"
                   />
                   Core
                 </label>
                 <button
                   type="submit"
-                  className="h-9 px-4 rounded-xl bg-[#0EA5E9] text-white text-xs font-semibold"
+                  className="h-10 px-4 rounded-xl bg-[#0EA5E9] text-white text-xs font-semibold"
                 >
                   Save
                 </button>
@@ -259,12 +286,12 @@ export function MissionBoard({
                 return (
                   <div
                     key={task.id}
-                    className={`group flex items-center justify-between gap-3 px-4 py-3 transition-colors ${
+                    className={`group flex items-center justify-between gap-2.5 px-3.5 sm:px-4 py-3 transition-colors ${
                       task.completed ? "bg-white/40" : "hover:bg-white/80"
                     }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="flex flex-col items-start w-16 shrink-0">
+                    <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0">
+                      <div className="flex flex-col items-start w-14 sm:w-16 shrink-0">
                         <span className="text-[11px] font-medium text-[var(--ink-muted)] tabular-nums">
                           {slot}
                         </span>
@@ -272,13 +299,13 @@ export function MissionBoard({
                           type="button"
                           aria-label={task.completed ? "Mark incomplete" : "Mark complete"}
                           onClick={() => void onToggleTask(task)}
-                          className={`mt-1 h-4 w-4 rounded-full border flex items-center justify-center transition ${
+                          className={`mt-1 h-5 w-5 rounded-full border flex items-center justify-center transition ${
                             task.completed
                               ? "bg-[#0EA5E9] border-[#0EA5E9] text-white"
                               : "border-[#CBD5E1] bg-white hover:border-[#0EA5E9]"
                           }`}
                         >
-                          {task.completed && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+                          {task.completed && <Check className="h-3 w-3 stroke-[3]" />}
                         </button>
                       </div>
 
@@ -292,7 +319,7 @@ export function MissionBoard({
                         >
                           {task.title}
                         </p>
-                        <div className="flex items-center gap-2 mt-0.5 text-[11px] text-[var(--ink-muted)]">
+                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] text-[var(--ink-muted)]">
                           <span
                             className="font-semibold"
                             style={{ color: BRAND_META[task.brand].accentHex }}
@@ -311,23 +338,23 @@ export function MissionBoard({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
                         title="Start timer on this task"
                         onClick={() => onFocusTask(task)}
-                        className="h-8 w-8 rounded-full bg-[var(--paper)] text-[var(--ink-secondary)] hover:bg-[#0EA5E9] hover:text-white inline-flex items-center justify-center transition"
+                        className="h-9 w-9 rounded-full bg-[var(--paper)] text-[var(--ink-secondary)] hover:bg-[#0EA5E9] hover:text-white inline-flex items-center justify-center transition"
                       >
                         <Play className="h-3.5 w-3.5" />
                       </button>
-                      <span className="hidden sm:inline-flex h-8 w-8 rounded-full bg-[var(--paper)]/70 items-center justify-center">
+                      <span className="hidden sm:inline-flex h-9 w-9 rounded-full bg-[var(--paper)]/70 items-center justify-center">
                         {taskIcon(task.block)}
                       </span>
                       <button
                         type="button"
                         aria-label="Delete task"
                         onClick={() => void onDeleteTask(task.id)}
-                        className="h-8 w-8 rounded-full text-[var(--ink-muted)] hover:text-[#F43F5E] inline-flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition"
+                        className="h-9 w-9 rounded-full text-[var(--ink-muted)] hover:text-[#F43F5E] inline-flex items-center justify-center opacity-70 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -335,6 +362,67 @@ export function MissionBoard({
                   </div>
                 );
               })}
+            </div>
+          </section>
+
+          {/* GROWTH LEAD AGENT MOVES */}
+          <section className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h2 className="font-display text-lg font-bold text-[var(--ink)] inline-flex items-center gap-1.5">
+                  <Bot className="h-4 w-4 text-[#10B981]" />
+                  Growth Lead Moves
+                </h2>
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#ECFDF5] text-[#047857]">
+                  {hasLlmKey ? "Live AI" : "Algo Playbook"}
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={agentLoading}
+                onClick={() => void refreshAgent()}
+                className="h-8 px-3 rounded-full bg-white border border-[var(--rule-strong)] text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5 hover:border-[var(--ink)] disabled:opacity-50"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-[#F97316]" />
+                {agentLoading ? "Thinking..." : "Suggest Moves"}
+              </button>
+            </div>
+
+            <div className="widget-card widget-wash-mint p-4 space-y-2.5">
+              {visibleSuggestions.length === 0 ? (
+                <p className="text-xs text-[var(--ink-muted)] text-center py-2">
+                  Tap &quot;Suggest Moves&quot; for fresh algorithm-backed actions across your platforms.
+                </p>
+              ) : (
+                visibleSuggestions.map((move) => (
+                  <div
+                    key={move.id}
+                    className="p-3 bg-white rounded-2xl border border-[var(--rule)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <BrandPill brand={move.brand} compact />
+                        <span className="text-[11px] font-semibold text-[var(--ink-muted)]">
+                          {move.platform}
+                        </span>
+                      </div>
+                      <p className="text-xs font-bold text-[var(--ink)] leading-snug">
+                        {move.title}
+                      </p>
+                      <p className="text-[11px] text-[var(--ink-secondary)]">
+                        {move.whyAlgorithmLikesIt}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void onAcceptGrowthMove(move.id)}
+                      className="h-9 px-3.5 rounded-full bg-[var(--ink)] text-white text-xs font-semibold shrink-0 self-start sm:self-center"
+                    >
+                      {move.actionType === "idea" ? "+ Studio" : "+ Today"}
+                    </button>
+                  </div>
+                ))
+              )}
             </div>
           </section>
 
@@ -384,7 +472,7 @@ export function MissionBoard({
         </div>
 
         {/* RIGHT COLUMN (5 cols) */}
-        <div className="lg:col-span-5 space-y-6">
+        <div className="lg:col-span-5 space-y-5">
           {/* BRAND GOALS */}
           <section className="space-y-2.5">
             <h2 className="font-display text-lg font-bold text-[var(--ink)]">Brand Goals</h2>
@@ -439,8 +527,8 @@ export function MissionBoard({
           {/* HABITS */}
           <section className="space-y-2.5">
             <h2 className="font-display text-lg font-bold text-[var(--ink)]">Habits</h2>
-            <div className="widget-card p-4 space-y-3">
-              <div className="grid grid-cols-[1fr_repeat(7,24px)] gap-1.5 items-center text-[11px] font-semibold text-[var(--ink-muted)]">
+            <div className="widget-card p-3.5 sm:p-4 space-y-3">
+              <div className="grid grid-cols-[minmax(88px,1fr)_repeat(7,24px)] sm:grid-cols-[1fr_repeat(7,26px)] gap-1 sm:gap-1.5 items-center text-[11px] font-semibold text-[var(--ink-muted)]">
                 <span>Daily</span>
                 {DAY_LETTERS.map((d, i) => (
                   <span key={`${d}-${i}`} className="text-center">
@@ -453,7 +541,7 @@ export function MissionBoard({
                 {habits.map((habit) => (
                   <div
                     key={habit.id}
-                    className="grid grid-cols-[1fr_repeat(7,24px)] gap-1.5 items-center"
+                    className="grid grid-cols-[minmax(88px,1fr)_repeat(7,24px)] sm:grid-cols-[1fr_repeat(7,26px)] gap-1 sm:gap-1.5 items-center"
                   >
                     <span className="text-xs font-medium text-[var(--ink)] truncate">
                       {habit.label}
@@ -504,14 +592,14 @@ export function MissionBoard({
                 className="w-full text-sm bg-white/80 border border-[var(--rule)] rounded-xl p-3 text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[#0EA5E9]"
               />
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  <PenLine className="h-3.5 w-3.5 text-[var(--ink-muted)] mr-1" />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <PenLine className="h-3.5 w-3.5 text-[var(--ink-muted)] mr-0.5" />
                   {(["radar", "idea", "task"] as const).map((m) => (
                     <button
                       key={m}
                       type="button"
                       onClick={() => setCaptureMode(m)}
-                      className={`h-7 px-2.5 rounded-full text-[11px] font-semibold border transition ${
+                      className={`h-8 px-2.5 rounded-full text-[11px] font-semibold border transition ${
                         captureMode === m
                           ? "bg-[var(--ink)] text-white border-[var(--ink)]"
                           : "bg-white text-[var(--ink-secondary)] border-[var(--rule)]"
@@ -524,7 +612,7 @@ export function MissionBoard({
                     aria-label="Capture brand"
                     value={captureBrand}
                     onChange={(e) => setCaptureBrand(e.target.value as BrandId)}
-                    className="h-7 px-2 rounded-full text-[11px] font-semibold bg-white border border-[var(--rule)]"
+                    className="h-8 px-2 rounded-full text-[11px] font-semibold bg-white border border-[var(--rule)]"
                   >
                     <option value="synthex">Synthex</option>
                     <option value="codesstellar">Codesstellar</option>
@@ -534,7 +622,7 @@ export function MissionBoard({
 
                 <button
                   type="submit"
-                  className="h-8 px-4 rounded-xl bg-[var(--ink)] text-white text-xs font-semibold hover:opacity-90"
+                  className="h-9 px-4 rounded-xl bg-[var(--ink)] text-white text-xs font-semibold hover:opacity-90"
                 >
                   Save
                 </button>
@@ -557,7 +645,7 @@ export function MissionBoard({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           {[
             { title: "Ideas", pillCls: "bg-[#DBEAFE] text-[#1D4ED8]", items: ideaCol },
             { title: "To Create", pillCls: "bg-[#FEF3C7] text-[#B45309]", items: queuedCol },
@@ -600,7 +688,7 @@ export function MissionBoard({
       </section>
 
       {/* BOTTOM 3-CARD STRIP */}
-      <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <button
           type="button"
           onClick={() => onNavigateTab("engage")}
@@ -612,9 +700,9 @@ export function MissionBoard({
               Active
             </span>
           </div>
-          <div className="h-14 flex items-end gap-2 px-1">
+          <div className="h-12 flex items-end gap-2 px-1">
             {outreachQuotas.slice(0, 4).map((q) => {
-              const pct = Math.max(18, Math.round((q.doneCount / Math.max(q.targetCount, 1)) * 46));
+              const pct = Math.max(16, Math.round((q.doneCount / Math.max(q.targetCount, 1)) * 40));
               return (
                 <div key={q.id} className="flex-1 flex flex-col items-center">
                   <div

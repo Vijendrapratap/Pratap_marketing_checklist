@@ -82,6 +82,18 @@ function migrateLegacySchema(parsed: CommandOSState, todayKey: string): boolean 
     parsed.brandPlaybooks = seed.brandPlaybooks;
     migrated = true;
   }
+  if (!parsed.platforms) {
+    parsed.platforms = seed.platforms;
+    migrated = true;
+  }
+  if (!parsed.apiConfig) {
+    parsed.apiConfig = seed.apiConfig;
+    migrated = true;
+  }
+  if (!parsed.growthSuggestions) {
+    parsed.growthSuggestions = seed.growthSuggestions;
+    migrated = true;
+  }
   if ("leads" in (parsed as unknown as Record<string, unknown>)) {
     delete (parsed as unknown as Record<string, unknown>).leads;
     migrated = true;
@@ -121,4 +133,21 @@ export async function mutateStore<T>(
   const result = await mutator(state);
   await writeStore(state);
   return { state, result };
+}
+
+function maskSecret(secret: string): string {
+  if (!secret) return "";
+  if (secret.length <= 8) return "••••••••";
+  return `${secret.slice(0, 4)}••••${secret.slice(-4)}`;
+}
+
+export function sanitizeStateForClient(state: CommandOSState): CommandOSState {
+  return {
+    ...state,
+    apiConfig: {
+      ...state.apiConfig,
+      llmApiKey: maskSecret(state.apiConfig.llmApiKey),
+      scoutingApiKey: maskSecret(state.apiConfig.scoutingApiKey),
+    },
+  };
 }

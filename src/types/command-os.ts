@@ -111,6 +111,38 @@ export interface BrandPlaybook {
   followUpMessage: string;
 }
 
+export type LlmProvider = "none" | "openai" | "gemini" | "anthropic" | "grok" | "openrouter";
+export type ScoutingProvider = "none" | "grok" | "tavily" | "serper";
+
+export interface OperatingPlatform {
+  id: string;
+  name: string;
+  handle: string;
+  brand: BrandId;
+  stage: string;
+  algorithmFocus: string;
+}
+
+export interface ApiKeysConfig {
+  llmProvider: LlmProvider;
+  llmApiKey: string;
+  llmModel: string;
+  scoutingProvider: ScoutingProvider;
+  scoutingApiKey: string;
+  customFeedUrl: string;
+}
+
+export interface GrowthSuggestion {
+  id: string;
+  brand: BrandId;
+  platform: string;
+  title: string;
+  whyAlgorithmLikesIt: string;
+  actionType: "task" | "idea";
+  format?: ContentFormat;
+  durationMin: number;
+}
+
 export interface ConnectorSlot {
   id: string;
   name: string;
@@ -141,6 +173,9 @@ export interface CommandOSState {
   engagement: EngagementTarget[];
   outreachQuotas: OutreachQuota[];
   brandPlaybooks: BrandPlaybook[];
+  platforms: OperatingPlatform[];
+  apiConfig: ApiKeysConfig;
+  growthSuggestions: GrowthSuggestion[];
   connectors: ConnectorSlot[];
 }
 

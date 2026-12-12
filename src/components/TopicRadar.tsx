@@ -137,8 +137,8 @@ export function TopicRadar({
   return (
     <div className="space-y-5">
       {/* Domain Filter Pills */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
           {DOMAIN_TABS.map((tab) => {
             const active = activeBrandFilter === tab.id;
             return (
@@ -146,7 +146,7 @@ export function TopicRadar({
                 key={tab.id}
                 type="button"
                 onClick={() => setDomainTab(tab.id)}
-                className={`h-8 px-3.5 rounded-full text-xs font-semibold border transition ${
+                className={`h-8 px-3.5 rounded-full text-xs font-semibold border shrink-0 transition ${
                   active
                     ? "bg-[var(--ink)] text-white border-[var(--ink)]"
                     : "bg-white text-[var(--ink-secondary)] border-[var(--rule)] hover:border-[var(--ink)]"
