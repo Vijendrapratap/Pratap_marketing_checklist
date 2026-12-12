@@ -1,26 +1,122 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --paper: #f6f7f9;
+  --paper-recessed: #eef1f5;
+  --sheet: #ffffff;
+  --ink: #111827;
+  --ink-secondary: #4b5563;
+  --ink-muted: #8a94a6;
+  --rule: rgba(17, 24, 39, 0.07);
+  --rule-strong: rgba(17, 24, 39, 0.13);
+
+  --brand-synthex: #f97316;
+  --brand-synthex-tint: #fff3eb;
+  --brand-codesstellar: #10b981;
+  --brand-codesstellar-tint: #ecfdf5;
+  --brand-pratapai: #0ea5e9;
+  --brand-pratapai-tint: #eff8ff;
+
+  --status-success: #10b981;
+  --status-warning: #f59e0b;
+  --status-danger: #f43f5e;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-paper: var(--paper);
+  --color-paper-recessed: var(--paper-recessed);
+  --color-sheet: var(--sheet);
+  --color-ink: var(--ink);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-muted: var(--ink-muted);
+
+  --font-display: var(--font-display), system-ui, sans-serif;
+  --font-sans: var(--font-sans), system-ui, sans-serif;
+  --font-mono: var(--font-mono), monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  box-sizing: border-box;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+}
+
+/* Soft Life-OS widget cards with subtle corner color washes */
+.widget-card {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 18px;
+  box-shadow:
+    0 2px 6px -1px rgba(17, 24, 39, 0.04),
+    0 12px 28px -12px rgba(17, 24, 39, 0.07);
+}
+
+.widget-wash-sun {
+  background: radial-gradient(circle at 92% 12%, rgba(251, 191, 36, 0.22), transparent 55%), #ffffff;
+}
+
+.widget-wash-sky {
+  background: radial-gradient(circle at 88% 12%, rgba(56, 189, 248, 0.22), transparent 58%), #ffffff;
+}
+
+.widget-wash-mint {
+  background: radial-gradient(circle at 90% 15%, rgba(16, 185, 129, 0.20), transparent 58%), #ffffff;
+}
+
+.widget-wash-peach {
+  background: radial-gradient(circle at 86% 18%, rgba(249, 115, 22, 0.16), transparent 60%), #ffffff;
+}
+
+/* Keep compatibility alias for secondary modules */
+.card-sheet {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  box-shadow:
+    0 2px 6px -1px rgba(17, 24, 39, 0.04),
+    0 10px 24px -12px rgba(17, 24, 39, 0.06);
+}
+
+.card-sheet-active {
+  background: var(--sheet);
+  border: 1px solid var(--rule-strong);
+  border-radius: 18px;
+  box-shadow:
+    0 4px 12px -2px rgba(17, 24, 39, 0.06),
+    0 16px 32px -12px rgba(17, 24, 39, 0.08);
+}
+
+@media print {
+  body {
+    background: #ffffff;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
