@@ -505,7 +505,7 @@ export function AccountsAndSettings({
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--ink-muted)]">
               <KeyRound className="h-3.5 w-3.5" />
-              Keys stay in local gitignored <code className="font-mono-code">data/command-os.json</code>.
+              Keys stay on the server and are masked in the browser.
             </span>
             <div className="flex items-center gap-2">
               {apiConfig.llmApiKey && (

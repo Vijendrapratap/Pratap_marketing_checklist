@@ -1,5 +1,5 @@
 import { errorJson, makeId, okJson, readJsonBody } from "@/lib/api-helpers";
-import { mutateStore } from "@/lib/store";
+import { mutateStore, sanitizeStateForClient } from "@/lib/store";
 import type { AccountId, BrandId, EngagementTarget } from "@/types/command-os";
 
 interface CreateEngageBody {
@@ -36,5 +36,5 @@ export async function POST(request: Request) {
     return target;
   });
 
-  return okJson({ state, target: result }, 201);
+  return okJson({ state: sanitizeStateForClient(state), target: result }, 201);
 }

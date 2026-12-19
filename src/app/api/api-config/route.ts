@@ -1,4 +1,5 @@
 import { errorJson, okJson, readJsonBody } from "@/lib/api-helpers";
+import { parsePublicHttpUrl } from "@/lib/safe-url";
 import { mutateStore, sanitizeStateForClient } from "@/lib/store";
 import type { LlmProvider, ScoutingProvider } from "@/types/command-os";
 
@@ -16,6 +17,13 @@ interface PatchApiConfigBody {
 export async function PATCH(request: Request) {
   const body = await readJsonBody<PatchApiConfigBody>(request);
   if (!body) return errorJson("Invalid JSON body");
+
+  if (typeof body.customFeedUrl === "string") {
+    const trimmed = body.customFeedUrl.trim();
+    if (trimmed && !parsePublicHttpUrl(trimmed)) {
+      return errorJson("customFeedUrl must be a public http or https URL");
+    }
+  }
 
   const { state } = await mutateStore((draft) => {
     if (body.llmProvider) draft.apiConfig.llmProvider = body.llmProvider;

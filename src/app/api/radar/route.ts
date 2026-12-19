@@ -1,5 +1,5 @@
 import { errorJson, makeId, okJson, readJsonBody } from "@/lib/api-helpers";
-import { getTodayDateKey, mutateStore } from "@/lib/store";
+import { getTodayDateKey, mutateStore, sanitizeStateForClient } from "@/lib/store";
 import type { BrandId, ContentFormat, RadarItem } from "@/types/command-os";
 
 interface CreateRadarBody {
@@ -43,5 +43,5 @@ export async function POST(request: Request) {
     return item;
   });
 
-  return okJson({ state, item: result }, 201);
+  return okJson({ state: sanitizeStateForClient(state), item: result }, 201);
 }

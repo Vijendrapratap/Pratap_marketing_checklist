@@ -1,5 +1,5 @@
 import { errorJson, makeId, okJson, readJsonBody } from "@/lib/api-helpers";
-import { getTodayDateKey, mutateStore } from "@/lib/store";
+import { getTodayDateKey, mutateStore, sanitizeStateForClient } from "@/lib/store";
 import {
   BRAND_META,
   type AccountId,
@@ -48,5 +48,5 @@ export async function POST(request: Request) {
     return idea;
   });
 
-  return okJson({ state, idea: result }, 201);
+  return okJson({ state: sanitizeStateForClient(state), idea: result }, 201);
 }

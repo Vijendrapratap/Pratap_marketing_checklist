@@ -1,5 +1,5 @@
 import { errorJson, okJson, readJsonBody } from "@/lib/api-helpers";
-import { getTodayDateKey, mutateStore } from "@/lib/store";
+import { getTodayDateKey, mutateStore, sanitizeStateForClient } from "@/lib/store";
 import type { BrandId, ExecutionBlockId } from "@/types/command-os";
 
 interface PatchTaskBody {
@@ -76,7 +76,7 @@ export async function PATCH(
   if (!result) {
     return errorJson("Task not found", 404);
   }
-  return okJson({ state, task: result });
+  return okJson({ state: sanitizeStateForClient(state), task: result });
 }
 
 export async function DELETE(
@@ -93,5 +93,5 @@ export async function DELETE(
   if (!result) {
     return errorJson("Task not found", 404);
   }
-  return okJson({ state });
+  return okJson({ state: sanitizeStateForClient(state) });
 }

@@ -1,5 +1,5 @@
 import { errorJson, okJson, readJsonBody } from "@/lib/api-helpers";
-import { mutateStore } from "@/lib/store";
+import { mutateStore, sanitizeStateForClient } from "@/lib/store";
 import type { RolloverMode } from "@/types/command-os";
 
 interface PatchSettingsBody {
@@ -22,5 +22,5 @@ export async function PATCH(request: Request) {
     }
   });
 
-  return okJson({ state });
+  return okJson({ state: sanitizeStateForClient(state) });
 }

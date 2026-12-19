@@ -1,5 +1,5 @@
 import { errorJson, okJson, readJsonBody } from "@/lib/api-helpers";
-import { mutateStore } from "@/lib/store";
+import { mutateStore, sanitizeStateForClient } from "@/lib/store";
 import type { ContentIdea } from "@/types/command-os";
 
 type PatchIdeaBody = Partial<
@@ -26,7 +26,7 @@ export async function PATCH(
   if (!result) {
     return errorJson("Content idea not found", 404);
   }
-  return okJson({ state, idea: result });
+  return okJson({ state: sanitizeStateForClient(state), idea: result });
 }
 
 export async function DELETE(
@@ -43,5 +43,5 @@ export async function DELETE(
   if (!result) {
     return errorJson("Content idea not found", 404);
   }
-  return okJson({ state });
+  return okJson({ state: sanitizeStateForClient(state) });
 }

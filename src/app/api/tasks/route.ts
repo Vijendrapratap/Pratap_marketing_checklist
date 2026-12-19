@@ -1,6 +1,6 @@
 import { errorJson, makeId, okJson, readJsonBody } from "@/lib/api-helpers";
 import { createDailyRoutineTasks } from "@/lib/seed-data";
-import { getTodayDateKey, mutateStore } from "@/lib/store";
+import { getTodayDateKey, mutateStore, sanitizeStateForClient } from "@/lib/store";
 import type { AccountId, BrandId, DailyTask, ExecutionBlockId } from "@/types/command-os";
 
 interface CreateTaskBody {
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
       draft.tasks = createDailyRoutineTasks(todayKey);
       draft.settings.activeDate = todayKey;
     });
-    return okJson({ state });
+    return okJson({ state: sanitizeStateForClient(state) });
   }
 
   const title = body.title?.trim();
@@ -54,5 +54,5 @@ export async function POST(request: Request) {
     return task;
   });
 
-  return okJson({ state, task: result }, 201);
+  return okJson({ state: sanitizeStateForClient(state), task: result }, 201);
 }

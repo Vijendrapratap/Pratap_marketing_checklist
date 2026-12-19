@@ -1,10 +1,12 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import path from "node:path";
 import { createDailyRoutineTasks, createSeedState } from "@/lib/seed-data";
+import { sql } from "@/lib/db";
 import type { CommandOSState } from "@/types/command-os";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const DATA_FILE = path.join(DATA_DIR, "command-os.json");
+const STATE_ID = "default";
+
+interface StateRow {
+  document: CommandOSState | string;
+}
 
 export function getTodayDateKey(now: Date = new Date()): string {
   return now.toISOString().slice(0, 10);
@@ -101,29 +103,48 @@ function migrateLegacySchema(parsed: CommandOSState, todayKey: string): boolean 
   return migrated;
 }
 
+function parseDocument(document: CommandOSState | string): CommandOSState {
+  if (typeof document === "string") {
+    return JSON.parse(document) as CommandOSState;
+  }
+  return document;
+}
+
+async function loadDocument(): Promise<CommandOSState | null> {
+  const rows = await sql<StateRow>(
+    "select document from command_os_state where id = $1",
+    [STATE_ID],
+  );
+  if (rows.length === 0) return null;
+  return parseDocument(rows[0].document);
+}
+
 export async function readStore(): Promise<CommandOSState> {
   const todayKey = getTodayDateKey();
-  try {
-    const raw = await readFile(DATA_FILE, "utf-8");
-    const parsed = JSON.parse(raw) as CommandOSState;
-    const migrated = migrateLegacySchema(parsed, todayKey);
-    const rolled = reconcileCalendarDay(parsed, todayKey);
-    if (migrated || rolled) {
-      await writeStore(parsed);
-    }
-    return parsed;
-  } catch {
+  const existing = await loadDocument();
+  if (!existing) {
     const seeded = createSeedState(todayKey);
     await writeStore(seeded);
     return seeded;
   }
+
+  const migrated = migrateLegacySchema(existing, todayKey);
+  const rolled = reconcileCalendarDay(existing, todayKey);
+  if (migrated || rolled) {
+    await writeStore(existing);
+  }
+  return existing;
 }
 
 export async function writeStore(state: CommandOSState): Promise<void> {
-  await mkdir(DATA_DIR, { recursive: true });
-  const tempFile = path.join(DATA_DIR, `command-os.${process.pid}.tmp`);
-  await writeFile(tempFile, JSON.stringify(state, null, 2), "utf-8");
-  await rename(tempFile, DATA_FILE);
+  await sql(
+    `insert into command_os_state (id, document, updated_at)
+     values ($1, $2::jsonb, now())
+     on conflict (id) do update
+       set document = excluded.document,
+           updated_at = now()`,
+    [STATE_ID, JSON.stringify(state)],
+  );
 }
 
 export async function mutateStore<T>(

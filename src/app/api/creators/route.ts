@@ -1,5 +1,5 @@
 import { errorJson, makeId, okJson, readJsonBody } from "@/lib/api-helpers";
-import { mutateStore } from "@/lib/store";
+import { mutateStore, sanitizeStateForClient } from "@/lib/store";
 import type { BrandId, CreatorWatch } from "@/types/command-os";
 
 interface CreateCreatorBody {
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     return creator;
   });
 
-  return okJson({ state, creator: result }, 201);
+  return okJson({ state: sanitizeStateForClient(state), creator: result }, 201);
 }
 
 export async function PATCH(request: Request) {
@@ -59,7 +59,7 @@ export async function PATCH(request: Request) {
   if (!result) {
     return errorJson("Creator not found", 404);
   }
-  return okJson({ state, creator: result });
+  return okJson({ state: sanitizeStateForClient(state), creator: result });
 }
 
 export async function DELETE(request: Request) {
@@ -76,5 +76,5 @@ export async function DELETE(request: Request) {
   if (!result) {
     return errorJson("Creator not found", 404);
   }
-  return okJson({ state });
+  return okJson({ state: sanitizeStateForClient(state) });
 }

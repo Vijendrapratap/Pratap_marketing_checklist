@@ -44,7 +44,7 @@ Growth OS solves this with a visual **Life-OS inspired dashboard** plus an integ
 - **Model & Scouting API Keys (BYOK)**: Works **100% offline with zero API keys** out of the box. Whenever you want live AI recommendations or automated trend scouting, add your own key in **Setup**:
   - **Growth Lead Model**: OpenAI, Google Gemini, Anthropic Claude, xAI Grok, or OpenRouter.
   - **Scouting APIs**: xAI Grok, Tavily Search, Serper Google Trends, or custom RSS feeds.
-  - All keys are stored locally in `data/command-os.json` (which is gitignored) and masked in browser responses.
+  - All keys stay on the server and are masked in browser responses.
 
 ---
 
@@ -61,7 +61,7 @@ Growth OS is built to run as a daily pocket guide on your phone as well as on de
 
 - **Framework**: Next.js 16 (App Router) + React 19 + TypeScript
 - **Styling**: Tailwind CSS v4 (soft Life-OS widget cards, custom CSS variables, responsive mobile layout)
-- **Persistence**: Local atomic JSON store (`data/command-os.json`) via Next.js Route Handlers (`src/app/api/*`) — zero database server required to start.
+- **Persistence**: Postgres in production, with a local PGlite database for development, via Next.js Route Handlers (`src/app/api/*`).
 
 ---
 
@@ -117,8 +117,9 @@ src/
 ├── lib/
 │   ├── adapters/           # Extension contracts for external integrations
 │   ├── api-helpers.ts
+│   ├── db.ts               # Postgres / PGlite query helper
 │   ├── seed-data.ts        # Starter brands, platforms, playbooks, and routines
-│   └── store.ts            # Local JSON persistence & secret masking
+│   └── store.ts            # Database persistence & secret masking
 └── types/
     └── command-os.ts
 ```
@@ -127,5 +128,5 @@ src/
 
 ## Security & Privacy Note
 
-- `data/` and `.env*` are listed in `.gitignore` so your personal daily progress and API keys are never pushed to GitHub.
-- API keys saved through **Setup** are masked (`xxxx••••yyyy`) whenever sent back to the client UI.
+- `.pglite/`, `data/`, and `.env*` are listed in `.gitignore` so local database files and secrets are never pushed to GitHub.
+- API keys saved through **Setup** stay on the server and are masked (`xxxx••••yyyy`) whenever sent back to the client UI.
