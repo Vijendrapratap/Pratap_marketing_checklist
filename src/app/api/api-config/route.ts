@@ -1,4 +1,4 @@
-import { errorJson, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
+import { errorJson, readJsonBody, requireStoreUser, okStateJson } from "@/lib/api-helpers";
 import { parsePublicHttpUrl } from "@/lib/safe-url";
 import { mutateStore } from "@/lib/store";
 import type { LlmProvider, ScoutingProvider } from "@/types/command-os";
@@ -49,5 +49,5 @@ export async function PATCH(request: Request) {
     }
   });
 
-  return okJson({ state });
+  return okStateJson({ state });
 }

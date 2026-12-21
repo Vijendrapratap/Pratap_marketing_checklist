@@ -1,4 +1,4 @@
-import { errorJson, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
+import { errorJson, readJsonBody, requireStoreUser, okStateJson } from "@/lib/api-helpers";
 import { mutateStore } from "@/lib/store";
 import type { RolloverMode } from "@/types/command-os";
 
@@ -25,5 +25,5 @@ export async function PATCH(request: Request) {
     }
   });
 
-  return okJson({ state });
+  return okStateJson({ state });
 }

@@ -1,4 +1,4 @@
-import { errorJson, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
+import { errorJson, readJsonBody, requireStoreUser, okStateJson } from "@/lib/api-helpers";
 import { mutateStore } from "@/lib/store";
 import { complete, updateDefinition, type TaskInput } from "@/lib/tasks";
 
@@ -70,7 +70,7 @@ export async function PATCH(
   if (!result) {
     return errorJson("Task not found", 404);
   }
-  return okJson({ state, task: result });
+  return okStateJson({ state, task: result });
 }
 
 export async function DELETE(
@@ -92,5 +92,5 @@ export async function DELETE(
   if (!result) {
     return errorJson("Task not found", 404);
   }
-  return okJson({ state });
+  return okStateJson({ state });
 }

@@ -1,4 +1,4 @@
-import { errorJson, makeId, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
+import { errorJson, makeId, readJsonBody, requireStoreUser, okStateJson } from "@/lib/api-helpers";
 import { dailyTasks, guides, makeRoutines } from "@/lib/routines";
 import { mutateStore } from "@/lib/store";
 
@@ -60,5 +60,5 @@ export async function POST(request: Request) {
     }
     return id;
   });
-  return result ? okJson({state, brandId:result}) : errorJson("Choose a unique brand name");
+  return result ? okStateJson({state, brandId:result}) : errorJson("Choose a unique brand name");
 }

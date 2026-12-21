@@ -1,4 +1,4 @@
-import { errorJson, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
+import { errorJson, readJsonBody, requireStoreUser, okStateJson } from "@/lib/api-helpers";
 import { mutateStore } from "@/lib/store";
 import type { BrandId, BrandPlaybook } from "@/types/command-os";
 
@@ -43,5 +43,5 @@ export async function PATCH(request: Request) {
   if (!result) {
     return errorJson("Playbook not found", 404);
   }
-  return okJson({ state, playbook: result });
+  return okStateJson({ state, playbook: result });
 }

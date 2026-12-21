@@ -1,4 +1,4 @@
-import { errorJson, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
+import { errorJson, readJsonBody, requireStoreUser, okStateJson } from "@/lib/api-helpers";
 import { getTodayDateKey, mutateStore } from "@/lib/store";
 
 interface PatchEngageBody {
@@ -39,7 +39,7 @@ export async function PATCH(
   if (!result) {
     return errorJson("Engagement target not found", 404);
   }
-  return okJson({ state, target: result });
+  return okStateJson({ state, target: result });
 }
 
 export async function DELETE(
@@ -59,5 +59,5 @@ export async function DELETE(
   if (!result) {
     return errorJson("Engagement target not found", 404);
   }
-  return okJson({ state });
+  return okStateJson({ state });
 }

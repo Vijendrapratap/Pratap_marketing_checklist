@@ -1,4 +1,4 @@
-import { errorJson, makeId, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
+import { errorJson, makeId, readJsonBody, requireStoreUser, okStateJson } from "@/lib/api-helpers";
 import { mutateStore } from "@/lib/store";
 import type { BrandId, OperatingPlatform } from "@/types/command-os";
 
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
   });
 
   if (!result) return errorJson("Choose an existing brand");
-  return okJson({ state, platform: result }, 201);
+  return okStateJson({ state, platform: result }, 201);
 }
 
 export async function DELETE(request: Request) {
@@ -55,5 +55,5 @@ export async function DELETE(request: Request) {
   });
 
   if (!result) return errorJson("Platform not found", 404);
-  return okJson({ state });
+  return okStateJson({ state });
 }

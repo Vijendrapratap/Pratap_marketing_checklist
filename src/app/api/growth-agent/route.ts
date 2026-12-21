@@ -1,4 +1,4 @@
-import { errorJson, makeId, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
+import { errorJson, makeId, readJsonBody, requireStoreUser, okStateJson } from "@/lib/api-helpers";
 import { getTodayDateKey, mutateStore, readStore } from "@/lib/store";
 import {
   type BrandId,
@@ -252,7 +252,7 @@ export async function POST(request: Request) {
     });
 
     if (!result) return errorJson("Suggestion not found", 404);
-    return okJson({ state });
+    return okStateJson({ state });
   }
 
   const focusBrand = body.focusBrand ?? "all";
@@ -275,7 +275,7 @@ export async function POST(request: Request) {
     draft.growthSuggestions = [...nextSuggestions, ...otherBrands];
   });
 
-  return okJson({
+  return okStateJson({
     state,
     mode: usedLiveModel ? "live-model" : "built-in-strategy",
   });

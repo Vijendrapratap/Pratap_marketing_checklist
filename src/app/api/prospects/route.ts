@@ -1,4 +1,4 @@
-import { errorJson, makeId, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
+import { errorJson, makeId, readJsonBody, requireStoreUser, okStateJson } from "@/lib/api-helpers";
 import { pipelineGuide, suggestedDate } from "@/lib/pipeline";
 import { mutateStore } from "@/lib/store";
 import { leadStages, type Prospect } from "@/types/command-os";
@@ -48,5 +48,5 @@ export async function POST(request: Request) {
     else draft.prospects.unshift(lead);
     return null;
   });
-  return result ? errorJson(result) : okJson({ state });
+  return result ? errorJson(result) : okStateJson({ state });
 }

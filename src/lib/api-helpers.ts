@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { rejectCrossSite } from "@/lib/csrf";
 import { userIdFromRequest } from "@/lib/session";
+import { sanitizeStateForClient } from "@/lib/store";
 import { findUserById, type UserRecord } from "@/lib/users";
+import type { CommandOSState } from "@/types/command-os";
 
 export function okJson<T>(data: T, status = 200) {
   return NextResponse.json(data, { status });
@@ -9,6 +11,10 @@ export function okJson<T>(data: T, status = 200) {
 
 export function errorJson(message: string, status = 400) {
   return NextResponse.json({ error: message }, { status });
+}
+
+export function okStateJson<T extends { state: CommandOSState }>(data: T, status = 200) {
+  return okJson({ ...data, state: sanitizeStateForClient(data.state) }, status);
 }
 
 export async function readJsonBody<T>(request: Request): Promise<T | null> {

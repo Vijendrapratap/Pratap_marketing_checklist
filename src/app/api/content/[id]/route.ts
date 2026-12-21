@@ -1,4 +1,4 @@
-import { errorJson, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
+import { errorJson, readJsonBody, requireStoreUser, okStateJson } from "@/lib/api-helpers";
 import { mutateStore } from "@/lib/store";
 import type { ContentIdea } from "@/types/command-os";
 
@@ -32,7 +32,7 @@ export async function PATCH(
   if (!result) {
     return errorJson("Content idea not found", 404);
   }
-  return okJson({ state, idea: result });
+  return okStateJson({ state, idea: result });
 }
 
 export async function DELETE(
@@ -52,5 +52,5 @@ export async function DELETE(
   if (!result) {
     return errorJson("Content idea not found", 404);
   }
-  return okJson({ state });
+  return okStateJson({ state });
 }

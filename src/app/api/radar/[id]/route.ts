@@ -1,4 +1,4 @@
-import { errorJson, makeId, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
+import { errorJson, makeId, readJsonBody, requireStoreUser, okStateJson } from "@/lib/api-helpers";
 import { getTodayDateKey, mutateStore } from "@/lib/store";
 import {
   type AccountId,
@@ -63,5 +63,5 @@ export async function PATCH(
   if (!result) {
     return errorJson("Radar item not found", 404);
   }
-  return okJson({ state, ...result });
+  return okStateJson({ state, ...result });
 }

@@ -1,4 +1,4 @@
-import { errorJson, makeId, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
+import { errorJson, makeId, readJsonBody, requireStoreUser, okStateJson } from "@/lib/api-helpers";
 import { getTodayDateKey, mutateStore } from "@/lib/store";
 import type { BrandId, ContentFormat, RadarItem } from "@/types/command-os";
 
@@ -48,5 +48,5 @@ export async function POST(request: Request) {
   });
 
   if (!result) return errorJson("Choose an existing brand");
-  return okJson({ state, item: result }, 201);
+  return okStateJson({ state, item: result }, 201);
 }

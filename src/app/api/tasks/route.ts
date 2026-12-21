@@ -1,4 +1,4 @@
-import { errorJson, makeId, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
+import { errorJson, makeId, readJsonBody, requireStoreUser, okStateJson } from "@/lib/api-helpers";
 import { dailyTasks } from "@/lib/routines";
 import { mutateStore } from "@/lib/store";
 import { updateDefinition, type TaskInput } from "@/lib/tasks";
@@ -14,7 +14,7 @@ export async function POST(request: Request) {
     const { state } = await mutateStore(access.user.id, draft => {
       draft.tasks = dailyTasks(draft.routines.filter(r=>!draft.brands[r.brand].paused), draft.settings.activeDate);
     });
-    return okJson({ state });
+    return okStateJson({ state });
   }
   const title = typeof body.title === "string" && body.title.trim();
   if (!title) return errorJson("Task title is required");
@@ -30,5 +30,5 @@ export async function POST(request: Request) {
     draft.tasks.push(task);
     return task;
   });
-  return result ? okJson({ state, task: result }, 201) : errorJson("Choose an active brand");
+  return result ? okStateJson({ state, task: result }, 201) : errorJson("Choose an active brand");
 }

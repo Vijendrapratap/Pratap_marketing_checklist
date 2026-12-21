@@ -1,4 +1,4 @@
-import { errorJson, makeId, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
+import { errorJson, makeId, readJsonBody, requireStoreUser, okStateJson } from "@/lib/api-helpers";
 import { mutateStore } from "@/lib/store";
 import type { AccountId, BrandId, EngagementTarget } from "@/types/command-os";
 
@@ -42,5 +42,5 @@ export async function POST(request: Request) {
   });
 
   if (!result) return errorJson("Choose an active brand");
-  return okJson({ state, target: result }, 201);
+  return okStateJson({ state, target: result }, 201);
 }
