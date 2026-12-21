@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     const user = await createUser(email, password);
     await readStore(user.id);
     const response = NextResponse.json({ ok: true, email: user.email });
-    response.cookies.set(SESSION_COOKIE, createSessionToken(user.id), sessionCookieOptions());
+    response.cookies.set(SESSION_COOKIE, await createSessionToken(user.id), sessionCookieOptions(request));
     return response;
   } catch (error) {
     if (isUniqueViolation(error)) {

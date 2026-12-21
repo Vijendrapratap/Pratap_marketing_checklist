@@ -31,7 +31,7 @@ export async function requireStoreUser(
     const blocked = rejectCrossSite(request);
     if (blocked) return { response: blocked };
   }
-  const userId = userIdFromRequest(request);
+  const userId = await userIdFromRequest(request);
   if (!userId) return { response: errorJson("Unauthorized", 401) };
   const user = await findUserById(userId);
   if (!user) return { response: errorJson("Unauthorized", 401) };

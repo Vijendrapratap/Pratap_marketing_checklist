@@ -20,6 +20,6 @@ export async function POST(request: Request) {
   if (!user) return errorJson("Invalid email or password", 401);
 
   const response = NextResponse.json({ ok: true, email: user.email });
-  response.cookies.set(SESSION_COOKIE, createSessionToken(user.id), sessionCookieOptions());
+  response.cookies.set(SESSION_COOKIE, await createSessionToken(user.id), sessionCookieOptions(request));
   return response;
 }

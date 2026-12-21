@@ -7,6 +7,6 @@ export async function POST(request: Request) {
   if (blocked) return blocked;
 
   const response = NextResponse.json({ ok: true });
-  response.cookies.set(SESSION_COOKIE, "", sessionCookieOptions(0));
+  response.cookies.set(SESSION_COOKIE, "", sessionCookieOptions(request, 0));
   return response;
 }

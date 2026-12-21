@@ -8,7 +8,7 @@ import next from "next";
 process.env.DATABASE_URL = "";
 process.env.CURSOR_APP_ID = "";
 process.env.NODE_ENV = "production";
-process.env.SESSION_SECRET = "workspace-test-session-secret";
+delete process.env.SESSION_SECRET;
 const app = next({ dev: false });
 const server = createServer(app.getRequestHandler());
 let seed;
@@ -69,6 +69,9 @@ before(async () => {
   assert.equal(signup.status, 200);
   cookie = cookieFrom(signup);
   assert.ok(cookie.startsWith("growth_os_session="));
+  const setCookie = (signup.headers.getSetCookie?.() ?? []).join("\n");
+  assert.match(setCookie, /HttpOnly/i);
+  assert.doesNotMatch(setCookie, /(?:^|;\s*)Secure(?:;|$)/i);
   const db = await globalThis.dbLocal;
   const users = await db.query("select id from users where email = $1", ["owner@example.com"]);
   userId = users.rows[0].id;

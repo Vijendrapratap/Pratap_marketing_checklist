@@ -27,7 +27,7 @@ Use **+** next to Brands to create a brand and select its daily guides. Use the 
 
 ## Accounts and workspace storage
 
-Sign up with an email and password. Each signed-in person gets a private workspace that starts from the starter checklist. Sessions use an httpOnly cookie signed with `SESSION_SECRET`. Set that variable in production. Local development generates a process secret when it is unset.
+Sign up with an email and password. Each signed-in person gets a private workspace that starts from the starter checklist. Sessions use an httpOnly cookie. If `SESSION_SECRET` is set, that value signs the cookie. Otherwise the app generates a secret once and stores it in Postgres. The cookie is marked Secure only on HTTPS.
 
 Development uses an embedded Postgres database in `.pglite/`. Run one development server per database directory. New accounts start from seed data and do not import `data/command-os.json` or the old shared workspace row.
 
