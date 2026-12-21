@@ -1,7 +1,6 @@
 import { errorJson, makeId, okJson, readJsonBody } from "@/lib/api-helpers";
-import { getTodayDateKey, mutateStore, sanitizeStateForClient } from "@/lib/store";
+import { getTodayDateKey, mutateStore } from "@/lib/store";
 import {
-  BRAND_META,
   type AccountId,
   type ContentFormat,
   type ContentIdea,
@@ -44,11 +43,11 @@ export async function PATCH(
       createdIdea = {
         id: makeId("idea"),
         brand: item.brand,
-        account: DEFAULT_ACCOUNT[item.brand],
+        account: DEFAULT_ACCOUNT[item.brand] ?? "brand-account",
         format: body.promoteToFormat,
         status: "idea",
         title: item.title,
-        productFocus: BRAND_META[item.brand].products[0] ?? BRAND_META[item.brand].name,
+        productFocus: draft.brands[item.brand].products[0] ?? draft.brands[item.brand].name,
         angle: item.angleNote,
         createdAt: todayKey,
       };
@@ -61,5 +60,5 @@ export async function PATCH(
   if (!result) {
     return errorJson("Radar item not found", 404);
   }
-  return okJson({ state: sanitizeStateForClient(state), ...result });
+  return okJson({ state, ...result });
 }

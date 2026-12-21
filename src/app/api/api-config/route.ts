@@ -1,6 +1,6 @@
 import { errorJson, okJson, readJsonBody } from "@/lib/api-helpers";
 import { parsePublicHttpUrl } from "@/lib/safe-url";
-import { mutateStore, sanitizeStateForClient } from "@/lib/store";
+import { mutateStore } from "@/lib/store";
 import type { LlmProvider, ScoutingProvider } from "@/types/command-os";
 
 interface PatchApiConfigBody {
@@ -46,5 +46,5 @@ export async function PATCH(request: Request) {
     }
   });
 
-  return okJson({ state: sanitizeStateForClient(state) });
+  return okJson({ state });
 }

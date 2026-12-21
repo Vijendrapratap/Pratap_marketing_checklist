@@ -1,7 +1,6 @@
 import { errorJson, makeId, okJson, readJsonBody } from "@/lib/api-helpers";
-import { getTodayDateKey, mutateStore, sanitizeStateForClient } from "@/lib/store";
+import { getTodayDateKey, mutateStore } from "@/lib/store";
 import {
-  BRAND_META,
   type AccountId,
   type BrandId,
   type ContentFormat,
@@ -27,6 +26,7 @@ export async function POST(request: Request) {
   const brand = body.brand ?? "synthex";
 
   const { state, result } = await mutateStore((draft) => {
+    if (typeof brand !== "string" || !Object.hasOwn(draft.brands, brand)) return null;
     const idea: ContentIdea = {
       id: makeId("idea"),
       brand,
@@ -36,11 +36,11 @@ export async function POST(request: Request) {
           ? "synthex-x-fresh"
           : brand === "codesstellar"
             ? "codesstellar-linkedin-10k"
-            : "pratapai-hub"),
+            : brand === "pratapai" ? "pratapai-hub" : "brand-account"),
       format: body.format ?? "carousel",
       status: "idea",
       title: body.title!.trim(),
-      productFocus: body.productFocus?.trim() || BRAND_META[brand].products[0] || "Brand",
+      productFocus: body.productFocus?.trim() || draft.brands[brand].products[0] || "Brand",
       angle: body.angle?.trim() || body.title!.trim(),
       createdAt: todayKey,
     };
@@ -48,5 +48,6 @@ export async function POST(request: Request) {
     return idea;
   });
 
-  return okJson({ state: sanitizeStateForClient(state), idea: result }, 201);
+  if (!result) return errorJson("Choose an existing brand");
+  return okJson({ state, idea: result }, 201);
 }

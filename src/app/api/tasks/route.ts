@@ -1,58 +1,31 @@
 import { errorJson, makeId, okJson, readJsonBody } from "@/lib/api-helpers";
-import { createDailyRoutineTasks } from "@/lib/seed-data";
-import { getTodayDateKey, mutateStore, sanitizeStateForClient } from "@/lib/store";
-import type { AccountId, BrandId, DailyTask, ExecutionBlockId } from "@/types/command-os";
-
-interface CreateTaskBody {
-  action?: "reset-day";
-  title?: string;
-  brand?: BrandId;
-  account?: AccountId;
-  block?: ExecutionBlockId;
-  durationMin?: number;
-  isNonNegotiable?: boolean;
-  productTag?: string;
-  notes?: string;
-}
+import { dailyTasks } from "@/lib/routines";
+import { mutateStore } from "@/lib/store";
+import { updateDefinition, type TaskInput } from "@/lib/tasks";
+import type { DailyTask } from "@/types/command-os";
 
 export async function POST(request: Request) {
-  const body = await readJsonBody<CreateTaskBody>(request);
-  if (!body) {
-    return errorJson("Invalid JSON body");
-  }
-
+  const body = await readJsonBody<TaskInput & { action?: string }>(request);
+  if (!body) return errorJson("Invalid task");
   if (body.action === "reset-day") {
-    const todayKey = getTodayDateKey();
-    const { state } = await mutateStore((draft) => {
-      draft.tasks = createDailyRoutineTasks(todayKey);
-      draft.settings.activeDate = todayKey;
+    const { state } = await mutateStore(draft => {
+      draft.tasks = dailyTasks(draft.routines.filter(r=>!draft.brands[r.brand].paused), draft.settings.activeDate);
     });
-    return okJson({ state: sanitizeStateForClient(state) });
+    return okJson({ state });
   }
-
-  const title = body.title?.trim();
-  if (!title) {
-    return errorJson("Task title is required");
-  }
-
-  const todayKey = getTodayDateKey();
-  const { state, result } = await mutateStore((draft) => {
+  const title = typeof body.title === "string" && body.title.trim();
+  if (!title) return errorJson("Task title is required");
+  const { state, result } = await mutateStore(draft => {
+    const brand = body.brand ?? "synthex";
+    if (typeof brand !== "string" || !Object.hasOwn(draft.brands, brand) || draft.brands[brand].paused) return null;
     const task: DailyTask = {
-      id: makeId("task"),
-      title,
-      brand: body.brand ?? "synthex",
-      account: body.account ?? "synthex-x-fresh",
-      block: body.block ?? "radar-create",
-      durationMin: Math.max(5, Math.min(90, Number(body.durationMin) || 15)),
-      isNonNegotiable: Boolean(body.isNonNegotiable),
-      completed: false,
-      scheduledDate: todayKey,
-      productTag: body.productTag?.trim() || undefined,
-      notes: body.notes?.trim() || undefined,
+      id: makeId("task"), title, brand, account: body.account ?? "brand-account",
+      block: "radar-create", durationMin: 15, isNonNegotiable: false, completed: false,
+      scheduledDate: draft.settings.activeDate, productTag: body.productTag, notes: body.notes,
     };
+    updateDefinition(draft, task, body);
     draft.tasks.push(task);
     return task;
   });
-
-  return okJson({ state: sanitizeStateForClient(state), task: result }, 201);
+  return result ? okJson({ state, task: result }, 201) : errorJson("Choose an active brand");
 }

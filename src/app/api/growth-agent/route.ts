@@ -1,10 +1,8 @@
 import { errorJson, makeId, okJson, readJsonBody } from "@/lib/api-helpers";
-import { getTodayDateKey, mutateStore, readStore, sanitizeStateForClient } from "@/lib/store";
+import { getTodayDateKey, mutateStore, readStore } from "@/lib/store";
 import {
-  BRAND_META,
   type BrandId,
   type CommandOSState,
-  type ContentFormat,
   type GrowthSuggestion,
 } from "@/types/command-os";
 
@@ -14,20 +12,12 @@ interface GrowthAgentBody {
   focusBrand?: BrandId | "all";
 }
 
-function buildHeuristicSuggestions(
-  state: CommandOSState,
-  focusBrand: BrandId | "all"
-): GrowthSuggestion[] {
-  const targetPlatforms = state.platforms.filter(
-    (p) => focusBrand === "all" || p.brand === focusBrand
-  );
-  const topRadar = state.radar.filter(
-    (r) => r.status !== "skipped" && (focusBrand === "all" || r.brand === focusBrand)
-  );
+function buildHeuristicSuggestions(state: CommandOSState): GrowthSuggestion[] {
+  const { platforms, radar } = state;
   const suggestions: GrowthSuggestion[] = [];
 
-  for (const [idx, plat] of targetPlatforms.slice(0, 4).entries()) {
-    const trend = topRadar[idx % Math.max(topRadar.length, 1)];
+  for (const plat of platforms.slice(0, 4)) {
+    const trend = radar.find(item => item.brand === plat.brand);
     const lowerName = plat.name.toLowerCase();
 
     if (lowerName.includes("x") || lowerName.includes("twitter") || lowerName.includes("threads")) {
@@ -36,7 +26,7 @@ function buildHeuristicSuggestions(
         brand: plat.brand,
         platform: plat.name,
         title: trend
-          ? `Reply on 6 trending ${BRAND_META[plat.brand].shortName} threads about "${trend.title.slice(0, 46)}" + post 1 native visual`
+          ? `Reply on 6 trending ${state.brands[plat.brand].shortName} threads about "${trend.title.slice(0, 46)}" + post 1 native visual`
           : `Run 8 high-value replies on ${plat.name} with zero external links in main post`,
         whyAlgorithmLikesIt: `${plat.algorithmFocus} Reply momentum + dwell time triggers feed expansion.`,
         actionType: "task",
@@ -49,7 +39,7 @@ function buildHeuristicSuggestions(
         platform: plat.name,
         title: trend
           ? `Publish a ${trend.suggestedFormat} on "${trend.title.slice(0, 52)}" with a keyword comment CTA`
-          : `Ship a 5-slide PDF carousel + 50 targeted US exec connection requests`,
+          : `Share a 5-slide carousel answering a buyer question for ${state.brands[plat.brand].name}`,
         whyAlgorithmLikesIt: `${plat.algorithmFocus} Early comments + saves drive 2nd-degree reach.`,
         actionType: "idea",
         format: trend?.suggestedFormat ?? "carousel",
@@ -60,7 +50,7 @@ function buildHeuristicSuggestions(
         id: makeId("gs"),
         brand: plat.brand,
         platform: plat.name,
-        title: `Record a 45s screen-demo hook showcasing ${BRAND_META[plat.brand].products[0] ?? plat.brand}`,
+        title: `Record a 45s screen-demo hook showcasing ${state.brands[plat.brand].products[0] ?? state.brands[plat.brand].name}`,
         whyAlgorithmLikesIt: `First 3-second retention & completion rate decide algorithmic push on ${plat.name}.`,
         actionType: "idea",
         format: "video",
@@ -73,7 +63,7 @@ function buildHeuristicSuggestions(
         platform: plat.name,
         title: trend
           ? `Turn "${trend.title.slice(0, 50)}" into a flagship ${plat.name} breakdown`
-          : `Publish native value post for ${BRAND_META[plat.brand].name} on ${plat.name}`,
+          : `Publish native value post for ${state.brands[plat.brand].name} on ${plat.name}`,
         whyAlgorithmLikesIt: plat.algorithmFocus,
         actionType: "task",
         durationMin: 15,
@@ -85,14 +75,12 @@ function buildHeuristicSuggestions(
 }
 
 async function generateWithUserModel(
-  state: CommandOSState,
-  focusBrand: BrandId | "all"
+  state: CommandOSState
 ): Promise<GrowthSuggestion[] | null> {
   const { llmProvider, llmApiKey, llmModel } = state.apiConfig;
   if (llmProvider === "none" || !llmApiKey) return null;
 
   const platformsSummary = state.platforms
-    .filter((p) => focusBrand === "all" || p.brand === focusBrand)
     .map((p) => `- ${p.name} (${p.brand}): stage=${p.stage}; algo=${p.algorithmFocus}`)
     .join("\n");
 
@@ -101,7 +89,8 @@ async function generateWithUserModel(
     .map((r) => `- [${r.brand}] ${r.title} (velocity ${r.velocityScore})`)
     .join("\n");
 
-  const prompt = `You are a sharp Growth Lead advising Pratap (Synthex.studio AI marketing, Codesstellar PQC/cybersecurity, Pratap AI $5k-$10k consulting).
+  const prompt = `You advise Pratap on growth for these brands:
+${Object.values(state.brands).map(b => `- ${b.id}: ${b.name} (${b.tagline})`).join("\n")}
 Active platforms:
 ${platformsSummary}
 
@@ -109,7 +98,7 @@ Current trending topics:
 ${trendsSummary}
 
 Return STRICT JSON array of 4 concrete daily traction actions optimized for platform algorithms and real trends. Each object must have:
-{"brand":"synthex|codesstellar|pratapai","platform":"string","title":"concise action","whyAlgorithmLikesIt":"short 1 sentence reason","actionType":"task|idea","format":"carousel|video|static|thread|linkedin-post","durationMin":15}`;
+{"brand":"${Object.keys(state.brands).join("|")}","platform":"string","title":"concise action","whyAlgorithmLikesIt":"short 1 sentence reason","actionType":"task|idea","format":"carousel|video|static|thread|linkedin-post","durationMin":15}`;
 
   try {
     let rawText = "";
@@ -185,18 +174,22 @@ Return STRICT JSON array of 4 concrete daily traction actions optimized for plat
     const parsed = JSON.parse(match[0]) as Partial<GrowthSuggestion>[];
     if (!Array.isArray(parsed) || parsed.length === 0) return null;
 
-    return parsed.slice(0, 5).map((item) => ({
+    const valid = parsed.filter(item =>
+      typeof item?.brand === "string" && Object.hasOwn(state.brands, item.brand) &&
+      typeof item.title === "string" && item.title.trim() &&
+      typeof item.whyAlgorithmLikesIt === "string" && typeof item.platform === "string"
+    );
+    if (!valid.length) return null;
+    return valid.slice(0, 5).map((item) => ({
       id: makeId("gs"),
-      brand:
-        item.brand === "synthex" || item.brand === "codesstellar" || item.brand === "pratapai"
-          ? item.brand
-          : "synthex",
+      brand: item.brand!,
       platform: item.platform || "Active Platform",
       title: item.title || "Execute high-traction growth action",
       whyAlgorithmLikesIt: item.whyAlgorithmLikesIt || "Boosts algorithmic velocity.",
       actionType: item.actionType === "idea" ? "idea" : "task",
-      format: item.format as ContentFormat | undefined,
-      durationMin: Number(item.durationMin) || 15,
+      format: item.format && ["carousel","video","static","thread","linkedin-post"].includes(item.format)
+        ? item.format : undefined,
+      durationMin: Math.max(1, Math.min(180, Math.round(Number(item.durationMin) || 15))),
     }));
   } catch {
     return null;
@@ -213,7 +206,7 @@ export async function POST(request: Request) {
 
     const { state, result } = await mutateStore((draft) => {
       const suggestion = draft.growthSuggestions.find((g) => g.id === body.suggestionId);
-      if (!suggestion) return null;
+      if (!suggestion || draft.brands[suggestion.brand].paused) return null;
 
       if (suggestion.actionType === "idea") {
         draft.content.unshift({
@@ -224,11 +217,11 @@ export async function POST(request: Request) {
               ? "synthex-x-fresh"
               : suggestion.brand === "codesstellar"
                 ? "codesstellar-linkedin-10k"
-                : "pratapai-hub",
+                : suggestion.brand === "pratapai" ? "pratapai-hub" : "brand-account",
           format: suggestion.format ?? "carousel",
           status: "idea",
           title: suggestion.title,
-          productFocus: BRAND_META[suggestion.brand].products[0] ?? "",
+          productFocus: draft.brands[suggestion.brand].products[0] ?? "",
           angle: suggestion.whyAlgorithmLikesIt,
           createdAt: todayKey,
         });
@@ -242,7 +235,7 @@ export async function POST(request: Request) {
               ? "synthex-x-fresh"
               : suggestion.brand === "codesstellar"
                 ? "codesstellar-linkedin-10k"
-                : "pratapai-hub",
+                : suggestion.brand === "pratapai" ? "pratapai-hub" : "brand-account",
           block: "radar-create",
           durationMin: suggestion.durationMin,
           isNonNegotiable: false,
@@ -256,21 +249,31 @@ export async function POST(request: Request) {
     });
 
     if (!result) return errorJson("Suggestion not found", 404);
-    return okJson({ state: sanitizeStateForClient(state) });
+    return okJson({ state });
   }
 
   const focusBrand = body.focusBrand ?? "all";
   const current = await readStore();
-  const aiSuggestions = await generateWithUserModel(current, focusBrand);
+  const brands = Object.fromEntries(Object.entries(current.brands).filter(
+    ([id, brand]) => !brand.paused && (focusBrand === "all" || id === focusBrand)
+  ));
+  const scoped = {
+    ...current, brands,
+    platforms: current.platforms.filter(p => Object.hasOwn(brands, p.brand)),
+    radar: current.radar.filter(r => Object.hasOwn(brands, r.brand) && r.status !== "skipped"),
+  };
+  if (!scoped.platforms.length) return errorJson("Add a platform for an active brand in Settings first.");
+  const aiSuggestions = await generateWithUserModel(scoped);
   const usedLiveModel = Boolean(aiSuggestions);
-  const nextSuggestions = aiSuggestions ?? buildHeuristicSuggestions(current, focusBrand);
+  const nextSuggestions = aiSuggestions ?? buildHeuristicSuggestions(scoped);
 
   const { state } = await mutateStore((draft) => {
-    draft.growthSuggestions = nextSuggestions;
+    const otherBrands = draft.growthSuggestions.filter(g => !Object.hasOwn(brands, g.brand));
+    draft.growthSuggestions = [...nextSuggestions, ...otherBrands];
   });
 
   return okJson({
-    state: sanitizeStateForClient(state),
+    state,
     mode: usedLiveModel ? "live-model" : "built-in-strategy",
   });
 }

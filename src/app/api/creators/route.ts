@@ -1,5 +1,5 @@
 import { errorJson, makeId, okJson, readJsonBody } from "@/lib/api-helpers";
-import { mutateStore, sanitizeStateForClient } from "@/lib/store";
+import { mutateStore } from "@/lib/store";
 import type { BrandId, CreatorWatch } from "@/types/command-os";
 
 interface CreateCreatorBody {
@@ -24,13 +24,15 @@ export async function POST(request: Request) {
     return errorJson("Creator name is required");
   }
 
+  const brand = body.brand ?? "synthex";
   const { state, result } = await mutateStore((draft) => {
+    if (typeof brand !== "string" || !Object.hasOwn(draft.brands, brand)) return null;
     const creator: CreatorWatch = {
       id: makeId("cr"),
       name: body.name!.trim(),
       handle: body.handle?.trim() || `@${body.name!.trim().toLowerCase().replace(/\s+/g, "")}`,
       platform: body.platform ?? "x",
-      brand: body.brand ?? "synthex",
+      brand,
       niche: body.niche?.trim() || "Industry Voice",
       talkingAbout: body.talkingAbout?.trim() || "Watching latest posts & hooks.",
       contentIdea: body.contentIdea?.trim() || "Turn their core angle into our product story.",
@@ -39,7 +41,8 @@ export async function POST(request: Request) {
     return creator;
   });
 
-  return okJson({ state: sanitizeStateForClient(state), creator: result }, 201);
+  if (!result) return errorJson("Choose an existing brand");
+  return okJson({ state, creator: result }, 201);
 }
 
 export async function PATCH(request: Request) {
@@ -59,7 +62,7 @@ export async function PATCH(request: Request) {
   if (!result) {
     return errorJson("Creator not found", 404);
   }
-  return okJson({ state: sanitizeStateForClient(state), creator: result });
+  return okJson({ state, creator: result });
 }
 
 export async function DELETE(request: Request) {
@@ -76,5 +79,5 @@ export async function DELETE(request: Request) {
   if (!result) {
     return errorJson("Creator not found", 404);
   }
-  return okJson({ state: sanitizeStateForClient(state) });
+  return okJson({ state });
 }

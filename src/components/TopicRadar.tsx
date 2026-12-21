@@ -9,9 +9,8 @@ import {
   Trash2,
   UserCheck,
 } from "lucide-react";
-import { BrandPill } from "@/components/BrandPill";
+import { BrandPill, BrandOptions, useBrands } from "@/components/BrandPill";
 import {
-  BRAND_META,
   type BrandId,
   type ContentFormat,
   type CreatorWatch,
@@ -45,13 +44,6 @@ interface TopicRadarProps {
   onCreateIdeaFromCreator: (creator: CreatorWatch) => Promise<void>;
 }
 
-const DOMAIN_TABS: { id: BrandId | "all"; label: string }[] = [
-  { id: "all", label: "All Domains" },
-  { id: "synthex", label: "Synthex · AI Marketing" },
-  { id: "codesstellar", label: "Codesstellar · Cyber & PQC" },
-  { id: "pratapai", label: "Pratap AI · Business AI" },
-];
-
 export function TopicRadar({
   items,
   creators,
@@ -63,13 +55,14 @@ export function TopicRadar({
   onDeleteCreator,
   onCreateIdeaFromCreator,
 }: TopicRadarProps) {
+  const brands = useBrands();
   const [domainTab, setDomainTab] = useState<BrandId | "all">("all");
   const [selectedCreatorId, setSelectedCreatorId] = useState<string | null>(null);
   const [showAddTopic, setShowAddTopic] = useState(false);
   const [showAddCreator, setShowAddCreator] = useState(false);
 
   // Add topic state
-  const [topicBrand, setTopicBrand] = useState<BrandId>("synthex");
+  const [topicBrand, setTopicBrand] = useState<BrandId>(brandFilter === "all" ? "synthex" : brandFilter);
   const [topicTitle, setTopicTitle] = useState("");
   const [topicAngle, setTopicAngle] = useState("");
   const [topicFormat, setTopicFormat] = useState<ContentFormat>("carousel");
@@ -78,7 +71,7 @@ export function TopicRadar({
   const [crName, setCrName] = useState("");
   const [crHandle, setCrHandle] = useState("");
   const [crPlatform, setCrPlatform] = useState<"x" | "linkedin">("x");
-  const [crBrand, setCrBrand] = useState<BrandId>("synthex");
+  const [crBrand, setCrBrand] = useState<BrandId>(brandFilter === "all" ? "synthex" : brandFilter);
   const [crNiche, setCrNiche] = useState("");
   const [crTalking, setCrTalking] = useState("");
   const [crIdea, setCrIdea] = useState("");
@@ -104,7 +97,7 @@ export function TopicRadar({
     await onAddRadar({
       brand: topicBrand,
       title: topicTitle.trim(),
-      source: BRAND_META[topicBrand].tagline,
+      source: brands[topicBrand].tagline,
       velocityScore: 90,
       angleNote: topicAngle.trim() || topicTitle.trim(),
       suggestedFormat: topicFormat,
@@ -139,13 +132,19 @@ export function TopicRadar({
       {/* Domain Filter Pills */}
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-          {DOMAIN_TABS.map((tab) => {
+          {(brandFilter === "all" ? [{id:"all",label:"All brands"}, ...Object.values(brands).map(b => ({id:b.id,label:b.name}))] : [{id:brandFilter,label:brands[brandFilter].name}]).map((tab) => {
             const active = activeBrandFilter === tab.id;
             return (
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setDomainTab(tab.id)}
+                onClick={() => {
+                  setDomainTab(tab.id);
+                  if (tab.id !== "all") {
+                    setTopicBrand(tab.id);
+                    setCrBrand(tab.id);
+                  }
+                }}
                 className={`h-8 px-3.5 rounded-full text-xs font-semibold border shrink-0 transition ${
                   active
                     ? "bg-[var(--ink)] text-white border-[var(--ink)]"
@@ -204,10 +203,8 @@ export function TopicRadar({
             onChange={(e) => setTopicBrand(e.target.value as BrandId)}
             className="md:col-span-2 h-9 px-2.5 text-xs font-semibold bg-[var(--paper)] border border-[var(--rule)] rounded-xl"
           >
-            <option value="synthex">Synthex</option>
-            <option value="codesstellar">Codesstellar</option>
-            <option value="pratapai">Pratap AI</option>
-          </select>
+            <BrandOptions/>
+            </select>
           <select
             aria-label="Suggested content format"
             value={topicFormat}
@@ -265,9 +262,7 @@ export function TopicRadar({
               onChange={(e) => setCrBrand(e.target.value as BrandId)}
               className="md:col-span-2 h-9 px-2.5 text-xs font-semibold bg-[var(--paper)] border border-[var(--rule)] rounded-xl"
             >
-              <option value="synthex">Synthex</option>
-              <option value="codesstellar">Codesstellar</option>
-              <option value="pratapai">Pratap AI</option>
+              <BrandOptions/>
             </select>
             <input
               type="text"
@@ -379,7 +374,7 @@ export function TopicRadar({
                     <span
                       className="h-1.5 w-1.5 rounded-full"
                       style={{
-                        backgroundColor: selected ? "#fff" : BRAND_META[creator.brand].accentHex,
+                        backgroundColor: selected ? "#fff" : brands[creator.brand].accentHex,
                       }}
                     />
                     {creator.name}

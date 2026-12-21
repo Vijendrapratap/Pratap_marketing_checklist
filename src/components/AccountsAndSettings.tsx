@@ -12,9 +12,8 @@ import {
   Sliders,
   Trash2,
 } from "lucide-react";
-import { BrandPill } from "@/components/BrandPill";
+import { BrandPill, BrandOptions, useBrands } from "@/components/BrandPill";
 import {
-  BRAND_META,
   type ApiKeysConfig,
   type BrandId,
   type BrandPlaybook,
@@ -63,6 +62,7 @@ export function AccountsAndSettings({
   onDeletePlatform,
   onSaveApiConfig,
 }: AccountsAndSettingsProps) {
+  const brands = useBrands();
   const [activeBrand, setActiveBrand] = useState<BrandId>("synthex");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
@@ -135,7 +135,7 @@ export function AccountsAndSettings({
           </h2>
 
           <div className="flex flex-wrap gap-1.5">
-            {(["synthex", "codesstellar", "pratapai"] as const).map((bId) => {
+            {Object.keys(brands).map((bId) => {
               const active = activeBrand === bId;
               return (
                 <button
@@ -144,7 +144,7 @@ export function AccountsAndSettings({
                   onClick={() => setActiveBrand(bId)}
                   style={
                     active
-                      ? { backgroundColor: BRAND_META[bId].accentHex, color: "#fff" }
+                      ? { backgroundColor: brands[bId].accentHex, color: "#fff" }
                       : undefined
                   }
                   className={`h-8 px-3.5 rounded-full text-xs font-semibold border transition ${
@@ -153,7 +153,7 @@ export function AccountsAndSettings({
                       : "bg-white text-[var(--ink-secondary)] border-[var(--rule)]"
                   }`}
                 >
-                  {BRAND_META[bId].name}
+                  {brands[bId].name}
                 </button>
               );
             })}
@@ -175,7 +175,7 @@ export function AccountsAndSettings({
             </div>
 
             <div className="flex flex-wrap gap-1.5">
-              {BRAND_META[activePlaybook.brand].products.map((prod) => (
+              {brands[activePlaybook.brand].products.map((prod) => (
                 <span
                   key={prod}
                   className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-white border border-[var(--rule)] text-[var(--ink-secondary)]"
@@ -324,9 +324,7 @@ export function AccountsAndSettings({
               onChange={(e) => setPlatBrand(e.target.value as BrandId)}
               className="md:col-span-2 h-10 px-2.5 text-xs font-semibold bg-[var(--paper)] border border-[var(--rule)] rounded-xl"
             >
-              <option value="synthex">Synthex</option>
-              <option value="codesstellar">Codesstellar</option>
-              <option value="pratapai">Pratap AI</option>
+              <BrandOptions/>
             </select>
             <input
               type="text"

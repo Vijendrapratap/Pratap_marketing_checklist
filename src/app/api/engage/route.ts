@@ -1,5 +1,5 @@
 import { errorJson, makeId, okJson, readJsonBody } from "@/lib/api-helpers";
-import { mutateStore, sanitizeStateForClient } from "@/lib/store";
+import { mutateStore } from "@/lib/store";
 import type { AccountId, BrandId, EngagementTarget } from "@/types/command-os";
 
 interface CreateEngageBody {
@@ -18,10 +18,12 @@ export async function POST(request: Request) {
     return errorJson("Target handle or name is required");
   }
 
+  const brand = body.brand ?? "codesstellar";
   const { state, result } = await mutateStore((draft) => {
+    if (typeof brand !== "string" || !Object.hasOwn(draft.brands, brand) || draft.brands[brand].paused) return null;
     const target: EngagementTarget = {
       id: makeId("eng"),
-      brand: body.brand ?? "codesstellar",
+      brand,
       account: body.account ?? "codesstellar-linkedin-10k",
       platform: body.platform ?? "linkedin",
       handleOrName: body.handleOrName!.trim(),
@@ -36,5 +38,6 @@ export async function POST(request: Request) {
     return target;
   });
 
-  return okJson({ state: sanitizeStateForClient(state), target: result }, 201);
+  if (!result) return errorJson("Choose an active brand");
+  return okJson({ state, target: result }, 201);
 }

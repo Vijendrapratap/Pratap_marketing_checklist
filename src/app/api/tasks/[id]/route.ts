@@ -1,14 +1,10 @@
 import { errorJson, okJson, readJsonBody } from "@/lib/api-helpers";
-import { getTodayDateKey, mutateStore, sanitizeStateForClient } from "@/lib/store";
-import type { BrandId, ExecutionBlockId } from "@/types/command-os";
+import { mutateStore } from "@/lib/store";
+import { complete, updateDefinition, type TaskInput } from "@/lib/tasks";
 
-interface PatchTaskBody {
-  completed?: boolean;
-  isNonNegotiable?: boolean;
-  title?: string;
-  durationMin?: number;
-  brand?: BrandId;
-  block?: ExecutionBlockId;
+interface PatchTaskBody extends TaskInput {
+  step?: number;
+  done?: boolean;
   promoteCarryOver?: boolean;
   dismissCarryOver?: boolean;
 }
@@ -22,6 +18,9 @@ export async function PATCH(
   if (!body) {
     return errorJson("Invalid JSON body");
   }
+  if (body.title !== undefined && (typeof body.title !== "string" || !body.title.trim())) {
+    return errorJson("Task title is required");
+  }
 
   const { state, result } = await mutateStore((draft) => {
     if (body.promoteCarryOver) {
@@ -30,7 +29,7 @@ export async function PATCH(
       const [item] = draft.carryOverTasks.splice(idx, 1);
       const promoted = {
         ...item,
-        scheduledDate: getTodayDateKey(),
+        scheduledDate: draft.settings.activeDate,
       };
       draft.tasks.push(promoted);
       return promoted;
@@ -44,31 +43,23 @@ export async function PATCH(
 
     const task = draft.tasks.find((t) => t.id === id);
     if (!task) return null;
+    if (body.brand !== undefined && (typeof body.brand !== "string" || !Object.hasOwn(draft.brands, body.brand) || draft.brands[body.brand].paused)) return null;
 
-    if (typeof body.completed === "boolean") {
-      if (body.completed && !task.completed) {
-        draft.settings.totalCompletedTasks += 1;
-        task.completedAt = new Date().toISOString();
-      } else if (!body.completed && task.completed) {
-        draft.settings.totalCompletedTasks = Math.max(0, draft.settings.totalCompletedTasks - 1);
-        task.completedAt = undefined;
-      }
-      task.completed = body.completed;
-    }
-    if (typeof body.isNonNegotiable === "boolean") {
-      task.isNonNegotiable = body.isNonNegotiable;
-    }
-    if (typeof body.title === "string" && body.title.trim()) {
-      task.title = body.title.trim();
-    }
-    if (typeof body.durationMin === "number") {
-      task.durationMin = Math.max(5, Math.min(90, body.durationMin));
-    }
-    if (body.brand) {
-      task.brand = body.brand;
-    }
-    if (body.block) {
-      task.block = body.block;
+    if (body.step !== undefined) {
+      const index = body.step;
+      if (!Number.isInteger(index) || !task.steps?.[index]) return null;
+      const checked = new Set(task.checked);
+      if (body.done) checked.add(index);
+      else checked.delete(index);
+      task.checked = [...checked];
+      complete(draft, task, checked.size === task.steps.length);
+    } else if (typeof body.completed === "boolean") {
+      task.checked = body.completed ? task.steps?.map((_, i) => i) : [];
+      complete(draft, task, body.completed);
+    } else if (typeof body.notes === "string") {
+      task.notes = body.notes;
+    } else {
+      updateDefinition(draft, task, body);
     }
     return task;
   });
@@ -76,7 +67,7 @@ export async function PATCH(
   if (!result) {
     return errorJson("Task not found", 404);
   }
-  return okJson({ state: sanitizeStateForClient(state), task: result });
+  return okJson({ state, task: result });
 }
 
 export async function DELETE(
@@ -85,6 +76,8 @@ export async function DELETE(
 ) {
   const { id } = await params;
   const { state, result } = await mutateStore((draft) => {
+    const routineId = draft.tasks.find(t => t.id === id)?.routineId;
+    if (routineId) draft.routines = draft.routines.filter(r => r.id !== routineId);
     const before = draft.tasks.length;
     draft.tasks = draft.tasks.filter((t) => t.id !== id);
     return before !== draft.tasks.length;
@@ -93,5 +86,5 @@ export async function DELETE(
   if (!result) {
     return errorJson("Task not found", 404);
   }
-  return okJson({ state: sanitizeStateForClient(state) });
+  return okJson({ state });
 }

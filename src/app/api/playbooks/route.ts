@@ -1,5 +1,5 @@
 import { errorJson, okJson, readJsonBody } from "@/lib/api-helpers";
-import { mutateStore, sanitizeStateForClient } from "@/lib/store";
+import { mutateStore } from "@/lib/store";
 import type { BrandId, BrandPlaybook } from "@/types/command-os";
 
 interface PatchPlaybookBody {
@@ -40,5 +40,5 @@ export async function PATCH(request: Request) {
   if (!result) {
     return errorJson("Playbook not found", 404);
   }
-  return okJson({ state: sanitizeStateForClient(state), playbook: result });
+  return okJson({ state, playbook: result });
 }

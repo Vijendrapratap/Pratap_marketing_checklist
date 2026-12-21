@@ -10,10 +10,9 @@ import {
   Share2,
   Trash2,
 } from "lucide-react";
-import { BrandPill } from "@/components/BrandPill";
+import { BrandPill, BrandOptions, useBrands } from "@/components/BrandPill";
 import {
   ACCOUNT_META,
-  BRAND_META,
   type AccountId,
   type BrandId,
   type ContentFormat,
@@ -80,14 +79,15 @@ export function ContentStudio({
   onUpdateIdea,
   onDeleteIdea,
 }: ContentStudioProps) {
+  const brands = useBrands();
   const [formatFilter, setFormatFilter] = useState<ContentFormat | "all">("all");
   const [showAdd, setShowAdd] = useState(false);
 
   const [newTitle, setNewTitle] = useState("");
-  const [newBrand, setNewBrand] = useState<BrandId>("synthex");
-  const [newAccount, setNewAccount] = useState<AccountId>("synthex-x-fresh");
+  const [newBrand, setNewBrand] = useState<BrandId>(brandFilter === "all" ? "synthex" : brandFilter);
+  const [newAccount, setNewAccount] = useState<AccountId>(newBrand === "synthex" ? "synthex-x-fresh" : "brand-account");
   const [newFormat, setNewFormat] = useState<ContentFormat>("carousel");
-  const [newProduct, setNewProduct] = useState("Content OS");
+  const [newProduct, setNewProduct] = useState(brands[newBrand].products[0] ?? "");
   const [newAngle, setNewAngle] = useState("");
 
   const visible = ideas.filter((item) => {
@@ -184,20 +184,18 @@ export function ContentStudio({
               onChange={(e) => {
                 const b = e.target.value as BrandId;
                 setNewBrand(b);
-                setNewProduct(BRAND_META[b].products[0] ?? "");
+                setNewProduct(brands[b].products[0] ?? "");
                 setNewAccount(
                   b === "synthex"
                     ? "synthex-x-fresh"
                     : b === "codesstellar"
                       ? "codesstellar-linkedin-10k"
-                      : "pratapai-hub"
+                      : b === "pratapai" ? "pratapai-hub" : "brand-account"
                 );
               }}
               className="md:col-span-2 h-9 px-2.5 text-xs font-semibold bg-[var(--paper)] border border-[var(--rule)] rounded-xl"
             >
-              <option value="synthex">Synthex</option>
-              <option value="codesstellar">Codesstellar</option>
-              <option value="pratapai">Pratap AI</option>
+              <BrandOptions/>
             </select>
             <select
               aria-label="Target account"

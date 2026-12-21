@@ -1,5 +1,5 @@
 import { errorJson, makeId, okJson, readJsonBody } from "@/lib/api-helpers";
-import { mutateStore, sanitizeStateForClient } from "@/lib/store";
+import { mutateStore } from "@/lib/store";
 import type { BrandId, OperatingPlatform } from "@/types/command-os";
 
 interface CreatePlatformBody {
@@ -16,12 +16,14 @@ export async function POST(request: Request) {
     return errorJson("Platform name is required");
   }
 
+  const brand = body.brand ?? "synthex";
   const { state, result } = await mutateStore((draft) => {
+    if (typeof brand !== "string" || !Object.hasOwn(draft.brands, brand)) return null;
     const platform: OperatingPlatform = {
       id: makeId("plat"),
       name: body.name!.trim(),
       handle: body.handle?.trim() || "Active Channel",
-      brand: body.brand ?? "synthex",
+      brand,
       stage: body.stage?.trim() || "Growth",
       algorithmFocus:
         body.algorithmFocus?.trim() ||
@@ -31,7 +33,8 @@ export async function POST(request: Request) {
     return platform;
   });
 
-  return okJson({ state: sanitizeStateForClient(state), platform: result }, 201);
+  if (!result) return errorJson("Choose an existing brand");
+  return okJson({ state, platform: result }, 201);
 }
 
 export async function DELETE(request: Request) {
@@ -46,5 +49,5 @@ export async function DELETE(request: Request) {
   });
 
   if (!result) return errorJson("Platform not found", 404);
-  return okJson({ state: sanitizeStateForClient(state) });
+  return okJson({ state });
 }

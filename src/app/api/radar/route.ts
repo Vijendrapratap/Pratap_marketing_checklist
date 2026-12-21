@@ -1,5 +1,5 @@
 import { errorJson, makeId, okJson, readJsonBody } from "@/lib/api-helpers";
-import { getTodayDateKey, mutateStore, sanitizeStateForClient } from "@/lib/store";
+import { getTodayDateKey, mutateStore } from "@/lib/store";
 import type { BrandId, ContentFormat, RadarItem } from "@/types/command-os";
 
 interface CreateRadarBody {
@@ -21,6 +21,7 @@ export async function POST(request: Request) {
   const todayKey = getTodayDateKey();
   const brand = body.brand ?? "synthex";
   const { state, result } = await mutateStore((draft) => {
+    if (typeof brand !== "string" || !Object.hasOwn(draft.brands, brand)) return null;
     const item: RadarItem = {
       id: makeId("rad"),
       brand,
@@ -43,5 +44,6 @@ export async function POST(request: Request) {
     return item;
   });
 
-  return okJson({ state: sanitizeStateForClient(state), item: result }, 201);
+  if (!result) return errorJson("Choose an existing brand");
+  return okJson({ state, item: result }, 201);
 }

@@ -1,5 +1,5 @@
 import { errorJson, makeId, okJson, readJsonBody } from "@/lib/api-helpers";
-import { mutateStore, sanitizeStateForClient } from "@/lib/store";
+import { mutateStore } from "@/lib/store";
 import type { BrandId, OutreachQuota } from "@/types/command-os";
 
 interface CreateQuotaBody {
@@ -22,11 +22,13 @@ export async function POST(request: Request) {
     return errorJson("Target title is required");
   }
 
+  const brand = body.brand ?? "pratapai";
   const { state, result } = await mutateStore((draft) => {
+    if (typeof brand !== "string" || !Object.hasOwn(draft.brands, brand) || draft.brands[brand].paused) return null;
     const quota: OutreachQuota = {
       id: makeId("oq"),
       title: body.title!.trim(),
-      brand: body.brand ?? "pratapai",
+      brand,
       channel: body.channel?.trim() || "LinkedIn",
       audience: body.audience?.trim() || "US Executives",
       doneCount: 0,
@@ -36,7 +38,8 @@ export async function POST(request: Request) {
     return quota;
   });
 
-  return okJson({ state: sanitizeStateForClient(state), quota: result }, 201);
+  if (!result) return errorJson("Choose an active brand");
+  return okJson({ state, quota: result }, 201);
 }
 
 export async function PATCH(request: Request) {
@@ -59,7 +62,7 @@ export async function PATCH(request: Request) {
   if (!result) {
     return errorJson("Outreach quota not found", 404);
   }
-  return okJson({ state: sanitizeStateForClient(state), quota: result });
+  return okJson({ state, quota: result });
 }
 
 export async function DELETE(request: Request) {
@@ -76,5 +79,5 @@ export async function DELETE(request: Request) {
   if (!result) {
     return errorJson("Outreach quota not found", 404);
   }
-  return okJson({ state: sanitizeStateForClient(state) });
+  return okJson({ state });
 }

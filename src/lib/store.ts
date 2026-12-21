@@ -1,4 +1,7 @@
-import { createDailyRoutineTasks, createSeedState } from "@/lib/seed-data";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { dailyTasks } from "./routines";
+import { createSeedState } from "@/lib/seed-data";
 import { sql } from "@/lib/db";
 import type { CommandOSState } from "@/types/command-os";
 
@@ -9,7 +12,7 @@ interface StateRow {
 }
 
 export function getTodayDateKey(now: Date = new Date()): string {
-  return now.toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Dubai" }).format(now);
 }
 
 function getYesterdayDateKey(todayKey: string): string {
@@ -24,24 +27,21 @@ function reconcileCalendarDay(state: CommandOSState, todayKey: string): boolean 
   }
 
   const previousDate = state.settings.activeDate;
-  const completedAny = state.tasks.some((t) => t.completed);
-  const nonNegotiablesDone = state.tasks
-    .filter((t) => t.isNonNegotiable)
-    .every((t) => t.completed);
+  state.history[previousDate] = state.tasks;
+  const yesterday = getYesterdayDateKey(todayKey);
+  const active = state.tasks.filter(t => !state.brands[t.brand].paused);
+  const finished = active.length && active.every(t => t.completed);
+  state.settings.streakDays = finished && previousDate === yesterday
+    ? state.settings.streakDays + 1 : 0;
+  if (finished) state.settings.lastCompletedDate = previousDate;
 
-  if (completedAny && nonNegotiablesDone) {
-    const yesterdayKey = getYesterdayDateKey(todayKey);
-    if (previousDate === yesterdayKey || state.settings.lastCompletedDate === yesterdayKey) {
-      state.settings.streakDays = Math.max(1, state.settings.streakDays + 1);
-    } else {
-      state.settings.streakDays = 1;
-    }
-    state.settings.lastCompletedDate = previousDate;
-  } else if (previousDate < getYesterdayDateKey(todayKey)) {
-    state.settings.streakDays = 0;
+  const weekStart = new Date(todayKey);
+  weekStart.setUTCDate(weekStart.getUTCDate() - (weekStart.getUTCDay() + 6) % 7);
+  if (previousDate < weekStart.toISOString().slice(0, 10)) {
+    state.habits.forEach(h => h.days.fill(false));
   }
 
-  const unfinished = state.tasks.filter((t) => !t.completed);
+  const unfinished = state.tasks.filter((t) => !t.completed && !t.routineId);
   if (state.settings.rolloverMode === "carry-over-drawer" && unfinished.length > 0) {
     const existingIds = new Set(state.carryOverTasks.map((t) => t.id));
     const newlyCarried = unfinished
@@ -50,7 +50,7 @@ function reconcileCalendarDay(state: CommandOSState, todayKey: string): boolean 
     state.carryOverTasks = [...newlyCarried, ...state.carryOverTasks].slice(0, 12);
   }
 
-  state.tasks = createDailyRoutineTasks(todayKey);
+  state.tasks = dailyTasks(state.routines.filter(r => !state.brands[r.brand].paused), todayKey);
   state.engagement = state.engagement.map((target) => ({
     ...target,
     commentedToday: false,
@@ -96,8 +96,18 @@ function migrateLegacySchema(parsed: CommandOSState, todayKey: string): boolean 
     parsed.growthSuggestions = seed.growthSuggestions;
     migrated = true;
   }
-  if ("leads" in (parsed as unknown as Record<string, unknown>)) {
-    delete (parsed as unknown as Record<string, unknown>).leads;
+  if (!parsed.routines) {
+    parsed.brands = seed.brands;
+    parsed.brandPlaybooks.push(...seed.brandPlaybooks.filter(pb => !parsed.brandPlaybooks.some(p => p.brand === pb.brand)));
+    parsed.platforms.push(...seed.platforms.filter(p => p.brand === "pratapai" && !parsed.platforms.some(old => old.brand === p.brand)));
+    parsed.routines = seed.routines;
+    parsed.history = {};
+    parsed.prospects = [];
+    if (parsed.settings.activeDate === todayKey) {
+      const retained = parsed.tasks.filter(t =>
+        !t.id.startsWith(`task-${todayKey}-`) || t.completed || t.notes);
+      parsed.tasks = [...seed.tasks, ...retained];
+    }
     migrated = true;
   }
   return migrated;
@@ -119,24 +129,35 @@ async function loadDocument(): Promise<CommandOSState | null> {
   return parseDocument(rows[0].document);
 }
 
-export async function readStore(): Promise<CommandOSState> {
-  const todayKey = getTodayDateKey();
-  const existing = await loadDocument();
-  if (!existing) {
-    const seeded = createSeedState(todayKey);
-    await writeStore(seeded);
-    return seeded;
+// Only bootstrap an empty local development database from the previous JSON store.
+// Never copy a developer's checklist or provider keys to a hosted database.
+async function readLegacyWorkspace(): Promise<CommandOSState | null> {
+  if (process.env.NODE_ENV !== "development" || process.env.DATABASE_URL?.trim() || process.env.CURSOR_APP_ID?.trim()) {
+    return null;
   }
-
-  const migrated = migrateLegacySchema(existing, todayKey);
-  const rolled = reconcileCalendarDay(existing, todayKey);
-  if (migrated || rolled) {
-    await writeStore(existing);
+  const dir = process.env.COMMAND_OS_DATA_DIR || "data";
+  try {
+    return parseDocument(await readFile(path.join(dir, "command-os.json"), "utf8"));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
   }
-  return existing;
 }
 
-export async function writeStore(state: CommandOSState): Promise<void> {
+async function loadStore(): Promise<CommandOSState> {
+  const todayKey = getTodayDateKey();
+  const stored = await loadDocument();
+  const state = stored ?? await readLegacyWorkspace() ?? createSeedState(todayKey);
+  const migrated = migrateLegacySchema(state, todayKey);
+  // JSONB does not preserve object key order. Keep the checklist in routine order.
+  const order = [...new Set([...state.routines.map(r => r.brand), ...Object.keys(state.brands)])];
+  state.brands = Object.fromEntries(order.map(id => [id, state.brands[id]]));
+  const rolled = reconcileCalendarDay(state, todayKey);
+  if (!stored || migrated || rolled) await writeStore(state);
+  return state;
+}
+
+async function writeStore(state: CommandOSState): Promise<void> {
   await sql(
     `insert into command_os_state (id, document, updated_at)
      values ($1, $2::jsonb, now())
@@ -147,13 +168,27 @@ export async function writeStore(state: CommandOSState): Promise<void> {
   );
 }
 
+// Serialize read-modify-write cycles across the local server's route handlers.
+const local = globalThis as typeof globalThis & { storeQueue?: Promise<void> };
+function serialize<T>(run: () => Promise<T>) {
+  const next = (local.storeQueue ?? Promise.resolve()).then(run);
+  local.storeQueue = next.then(() => {}, () => {});
+  return next;
+}
+
+export function readStore() {
+  return serialize(loadStore);
+}
+
 export async function mutateStore<T>(
   mutator: (state: CommandOSState) => T | Promise<T>
 ): Promise<{ state: CommandOSState; result: T }> {
-  const state = await readStore();
-  const result = await mutator(state);
-  await writeStore(state);
-  return { state, result };
+  return serialize(async () => {
+    const state = await loadStore();
+    const result = await mutator(state);
+    await writeStore(state);
+    return { state: sanitizeStateForClient(state), result };
+  });
 }
 
 function maskSecret(secret: string): string {

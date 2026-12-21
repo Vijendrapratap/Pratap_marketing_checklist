@@ -1,117 +1,46 @@
-import type { CommandOSState, DailyTask } from "@/types/command-os";
-
-export function createDailyRoutineTasks(dateKey: string): DailyTask[] {
-  return [
-    {
-      id: `task-${dateKey}-1`,
-      title: "Check Radar & Creator Watchlist (pick 1 Synthex + 1 Codesstellar topic)",
-      brand: "synthex",
-      account: "synthex-x-fresh",
-      block: "radar-create",
-      durationMin: 10,
-      isNonNegotiable: true,
-      completed: false,
-      scheduledDate: dateKey,
-      productTag: "Rival Radar",
-    },
-    {
-      id: `task-${dateKey}-2`,
-      title: "Create & post Synthex content (Content OS / Ads Harness / GMB)",
-      brand: "synthex",
-      account: "synthex-x-fresh",
-      block: "radar-create",
-      durationMin: 20,
-      isNonNegotiable: true,
-      completed: false,
-      scheduledDate: dateKey,
-      productTag: "Content OS",
-    },
-    {
-      id: `task-${dateKey}-3`,
-      title: "Publish Codesstellar PQC / Red Team post on 10k LinkedIn + Old X",
-      brand: "codesstellar",
-      account: "codesstellar-linkedin-10k",
-      block: "radar-create",
-      durationMin: 15,
-      isNonNegotiable: true,
-      completed: false,
-      scheduledDate: dateKey,
-      productTag: "PQC-Encrypted Database",
-    },
-    {
-      id: `task-${dateKey}-4`,
-      title: "Leave 5 thoughtful comments on 10k LinkedIn & 5 Grok-style replies on X",
-      brand: "codesstellar",
-      account: "codesstellar-linkedin-10k",
-      block: "sniper-engage",
-      durationMin: 20,
-      isNonNegotiable: false,
-      completed: false,
-      scheduledDate: dateKey,
-      productTag: "Red Team Attack Agent",
-    },
-    {
-      id: `task-${dateKey}-5`,
-      title: "Send 50 LinkedIn connection requests to US executives",
-      brand: "pratapai",
-      account: "codesstellar-linkedin-10k",
-      block: "outreach-leads",
-      durationMin: 15,
-      isNonNegotiable: false,
-      completed: false,
-      scheduledDate: dateKey,
-      productTag: "AI-Readiness Audit",
-    },
-    {
-      id: `task-${dateKey}-6`,
-      title: "Send 15 X / LinkedIn intro DMs using Setup scripts",
-      brand: "pratapai",
-      account: "email-outreach",
-      block: "outreach-leads",
-      durationMin: 10,
-      isNonNegotiable: false,
-      completed: false,
-      scheduledDate: dateKey,
-      productTag: "Business Workflow Automation",
-    },
-  ];
-}
+import { BRAND_META, type CommandOSState } from "@/types/command-os";
+import { dailyTasks, defaultRoutines } from "./routines";
 
 export function createSeedState(todayKey: string): CommandOSState {
+  const routines = defaultRoutines();
   return {
+    brands: structuredClone(BRAND_META),
+    routines,
+    history: {},
+    prospects: [],
     settings: {
       dailyBudgetMinutes: 90,
       rolloverMode: "fresh-reset",
       activeDate: todayKey,
-      streakDays: 1,
+      streakDays: 0,
       totalCompletedTasks: 0,
     },
-    tasks: createDailyRoutineTasks(todayKey),
+    tasks: dailyTasks(routines.filter(r => !BRAND_META[r.brand].paused), todayKey),
     carryOverTasks: [],
     habits: [
       {
         id: "hab-synthex",
         label: "Synthex Post",
         brand: "synthex",
-        days: [true, true, true, true, false, false, false],
+        days: [false, false, false, false, false, false, false],
       },
       {
         id: "hab-codesstellar",
         label: "Codesstellar Post",
         brand: "codesstellar",
-        days: [true, true, false, true, false, false, false],
+        days: [false, false, false, false, false, false, false],
       },
       {
         id: "hab-connect",
         label: "50 US Connect Req",
         brand: "pratapai",
-        days: [true, true, true, false, false, false, false],
+        days: [false, false, false, false, false, false, false],
       },
       {
         id: "hab-engage",
         label: "10 Replies / Comments",
         brand: "synthex",
-        days: [true, false, true, true, false, false, false],
+        days: [false, false, false, false, false, false, false],
       },
     ],
     radar: [
@@ -360,6 +289,11 @@ export function createSeedState(todayKey: string): CommandOSState {
     ],
     brandPlaybooks: [
       {
+        brand: "aptushire", oneLiner: "AptusHire helps hiring teams improve recruitment with AI.",
+        targetAudience: "Hiring managers and talent leads at growing companies.",
+        ticketOrOffer: "Recruiting workflow review", introMessage: "", outreachMessage: "", followUpMessage: "",
+      },
+      {
         brand: "synthex",
         oneLiner:
           "Synthex.studio is an AI Marketing OS combining Content OS, Ads Harness, Competitive Analysis, Rival Radar, SEO, and Google My Business optimization in one growth stack.",
@@ -400,6 +334,7 @@ export function createSeedState(todayKey: string): CommandOSState {
       },
     ],
     platforms: [
+      { id:"plat-pratap", name:"LinkedIn", handle:"Pratap", brand:"pratapai", stage:"Founder", algorithmFocus:"Share AI consulting lessons." },
       {
         id: "plat-1",
         name: "X / Twitter (Fresh)",

@@ -1,6 +1,7 @@
-export type BrandId = "synthex" | "codesstellar" | "pratapai";
+export type BrandId = string;
 
 export type AccountId =
+  | "brand-account"
   | "synthex-x-fresh"
   | "synthex-linkedin"
   | "codesstellar-x-old"
@@ -19,7 +20,14 @@ export type ContentStatus = "idea" | "queued" | "shipped";
 export type RadarStatus = "inbox" | "saved" | "converted" | "skipped";
 export type RolloverMode = "fresh-reset" | "carry-over-drawer";
 
+export const channels = ["X", "LinkedIn", "Email", "Video", "Instagram", "Other"] as const;
+export type Channel = typeof channels[number];
+
 export interface DailyTask {
+  channel?: Channel;
+  steps?: string[];
+  checked?: number[];
+  routineId?: string;
   id: string;
   title: string;
   brand: BrandId;
@@ -162,7 +170,26 @@ export interface WorkspaceSettings {
   totalCompletedTasks: number;
 }
 
+export const leadStages = ["New", "Qualified", "Contacted", "Replied", "Discovery", "Proposal", "Won", "Closed"] as const;
+export interface Prospect {
+  id: string;
+  brand: BrandId;
+  name: string;
+  contact: string;
+  company: string;
+  source: string;
+  nextAction: string;
+  checked: number[];
+  notes: string;
+  stage: typeof leadStages[number];
+  followUp: string;
+}
+
 export interface CommandOSState {
+  brands: Record<BrandId, BrandMeta>;
+  routines: DailyTask[];
+  history: Record<string, DailyTask[]>;
+  prospects: Prospect[];
   settings: WorkspaceSettings;
   tasks: DailyTask[];
   carryOverTasks: DailyTask[];
@@ -180,6 +207,7 @@ export interface CommandOSState {
 }
 
 export interface BrandMeta {
+  paused?: boolean;
   id: BrandId;
   name: string;
   shortName: string;
@@ -193,11 +221,44 @@ export interface BrandMeta {
 }
 
 export const BRAND_META: Record<BrandId, BrandMeta> = {
+  pratapai: {
+    id: "pratapai",
+    name: "Pratap AI",
+    shortName: "Pratap AI",
+    tagline: "AI consulting",
+    accentHex: "#0EA5E9",
+    tintHex: "#EFF8FF",
+    badgeClass: "bg-[#EFF8FF] text-[#0369A1] border-[#7DD3FC]/60",
+    borderLeftClass: "border-l-[#0EA5E9]",
+    products: [
+      "AI-Readiness Audit",
+      "Business Workflow Automation",
+      "Custom AI Agents",
+    ],
+    primaryOffer: "$5k–$10k USD Business AI-Readiness Consulting",
+  },
+  codesstellar: {
+    id: "codesstellar",
+    name: "Codesstellar",
+    shortName: "Codesstellar",
+    tagline: "Cybersecurity",
+    accentHex: "#7652ee",
+    tintHex: "#ECFDF5",
+    badgeClass: "bg-[#ECFDF5] text-[#047857] border-[#6EE7B7]/60",
+    borderLeftClass: "border-l-[#7652ee]",
+    products: [
+      "PQC Blockchain",
+      "PQC Wallet",
+      "PQC-Encrypted Database",
+      "Red Team Attack Agent",
+    ],
+    primaryOffer: "PQC Infrastructure & AI Red-Team Security",
+  },
   synthex: {
     id: "synthex",
-    name: "Synthex.studio",
+    name: "Synthex Studio",
     shortName: "Synthex",
-    tagline: "AI Marketing OS & Community",
+    tagline: "AI marketing",
     accentHex: "#F97316",
     tintHex: "#FFF3EB",
     badgeClass: "bg-[#FFF3EB] text-[#C2410C] border-[#FDBA74]/60",
@@ -212,38 +273,10 @@ export const BRAND_META: Record<BrandId, BrandMeta> = {
     ],
     primaryOffer: "AI Marketing Stack & Product Demos",
   },
-  codesstellar: {
-    id: "codesstellar",
-    name: "Codesstellar",
-    shortName: "Codesstellar",
-    tagline: "Cybersecurity AI & Post-Quantum Crypto",
-    accentHex: "#10B981",
-    tintHex: "#ECFDF5",
-    badgeClass: "bg-[#ECFDF5] text-[#047857] border-[#6EE7B7]/60",
-    borderLeftClass: "border-l-[#10B981]",
-    products: [
-      "PQC Blockchain",
-      "PQC Wallet",
-      "PQC-Encrypted Database",
-      "Red Team Attack Agent",
-    ],
-    primaryOffer: "PQC Infrastructure & AI Red-Team Security",
-  },
-  pratapai: {
-    id: "pratapai",
-    name: "Pratap AI Innovations",
-    shortName: "Pratap AI",
-    tagline: "Core Founder Authority & Consulting Hub",
-    accentHex: "#0EA5E9",
-    tintHex: "#EFF8FF",
-    badgeClass: "bg-[#EFF8FF] text-[#0369A1] border-[#7DD3FC]/60",
-    borderLeftClass: "border-l-[#0EA5E9]",
-    products: [
-      "AI-Readiness Audit",
-      "Business Workflow Automation",
-      "Custom AI Agents",
-    ],
-    primaryOffer: "$5k–$10k USD Business AI-Readiness Consulting",
+  aptushire: {
+    id:"aptushire", name:"AptusHire", shortName:"AptusHire", paused:true,
+    tagline:"AI recruitment", accentHex:"#d04c7d", tintHex:"#fff1f5",
+    badgeClass:"", borderLeftClass:"", products:["AI recruitment"], primaryOffer:"Recruiting workflow review",
   },
 };
 
@@ -251,6 +284,9 @@ export const ACCOUNT_META: Record<
   AccountId,
   { id: AccountId; label: string; platform: string; brand: BrandId; note: string }
 > = {
+  "brand-account": {
+    id: "brand-account", label: "Brand account", platform: "Social", brand: "", note: "",
+  },
   "synthex-x-fresh": {
     id: "synthex-x-fresh",
     label: "Synthex X (Fresh)",

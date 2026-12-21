@@ -9,10 +9,9 @@ import {
   Send,
   Trash2,
 } from "lucide-react";
-import { BrandPill } from "@/components/BrandPill";
+import { BrandPill, BrandOptions, useBrands } from "@/components/BrandPill";
 import {
   ACCOUNT_META,
-  BRAND_META,
   type AccountId,
   type BrandId,
   type EngagementTarget,
@@ -56,23 +55,29 @@ export function EngageAndLeads({
   onAddEngage,
   onDeleteEngage,
 }: EngageAndLeadsProps) {
+  const brands = useBrands();
+  const defaultBrand = Object.values(brands).find(b=>!b.paused)?.id;
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showAddQuota, setShowAddQuota] = useState(false);
   const [showAddEngage, setShowAddEngage] = useState(false);
 
   // Add outreach quota
   const [qTitle, setQTitle] = useState("");
-  const [qBrand, setQBrand] = useState<BrandId>("pratapai");
+  const [qBrand, setQBrand] = useState<BrandId>(brandFilter === "all" ? (defaultBrand ?? "") : brandFilter);
   const [qChannel, setQChannel] = useState("10k LinkedIn");
   const [qAudience, setQAudience] = useState("US Executives");
   const [qTarget, setQTarget] = useState(50);
 
   // Add engagement target
-  const [engBrand, setEngBrand] = useState<BrandId>("codesstellar");
+  const [engBrand, setEngBrand] = useState<BrandId>(brandFilter === "all" ? (defaultBrand ?? "") : brandFilter);
   const [engPlatform, setEngPlatform] = useState<"x" | "linkedin">("linkedin");
   const [engHandle, setEngHandle] = useState("");
   const [engTopic, setEngTopic] = useState("");
   const [engAngle, setEngAngle] = useState("");
+
+  if (!defaultBrand) {
+    return <p className="empty">Resume a brand or add one to start tracking outreach.</p>;
+  }
 
   const visibleQuotas = outreachQuotas.filter(
     (q) => brandFilter === "all" || q.brand === brandFilter
@@ -106,12 +111,7 @@ export function EngageAndLeads({
     if (!engHandle.trim()) return;
     await onAddEngage({
       brand: engBrand,
-      account:
-        engPlatform === "linkedin"
-          ? "codesstellar-linkedin-10k"
-          : engBrand === "synthex"
-            ? "synthex-x-fresh"
-            : "codesstellar-x-old",
+      account: "brand-account",
       platform: engPlatform,
       handleOrName: engHandle.trim(),
       roleOrNiche: "Target Niche",
@@ -159,9 +159,7 @@ export function EngageAndLeads({
               onChange={(e) => setQBrand(e.target.value as BrandId)}
               className="md:col-span-2 h-9 px-2 text-xs font-semibold bg-[var(--paper)] border border-[var(--rule)] rounded-xl"
             >
-              <option value="pratapai">Pratap AI</option>
-              <option value="codesstellar">Codesstellar</option>
-              <option value="synthex">Synthex</option>
+              <BrandOptions activeOnly/>
             </select>
             <input
               type="text"
@@ -236,7 +234,7 @@ export function EngageAndLeads({
                     <div
                       style={{
                         width: `${Math.max(pct, 4)}%`,
-                        backgroundColor: BRAND_META[quota.brand].accentHex,
+                        backgroundColor: brands[quota.brand].accentHex,
                       }}
                       className="h-full rounded-full transition-[width] duration-300"
                     />
@@ -311,9 +309,7 @@ export function EngageAndLeads({
               onChange={(e) => setEngBrand(e.target.value as BrandId)}
               className="md:col-span-2 h-9 px-2 text-xs font-semibold bg-[var(--paper)] border border-[var(--rule)] rounded-xl"
             >
-              <option value="codesstellar">Codesstellar</option>
-              <option value="synthex">Synthex</option>
-              <option value="pratapai">Pratap AI</option>
+              <BrandOptions activeOnly/>
             </select>
             <select
               aria-label="Engagement platform"

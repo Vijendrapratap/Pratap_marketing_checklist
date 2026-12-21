@@ -1,14 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  LayoutGrid,
-  Layers,
-  Radar,
-  Send,
-  Settings2,
-  Zap,
+  CalendarCheck2, ChevronRight, CirclePause, Clock3, History as HistoryIcon,
+  Layers3, Menu, NotebookPen, PanelLeft, Plus, Radar, Repeat2, Send, Settings,
+  UsersRound, X,
 } from "lucide-react";
+import { BrandContext, BrandIcon } from "./BrandPill";
+import { BrandForm, LeadForm, Modal, TaskForm, type Save } from "./WorkspaceForms";
+import { Pipeline } from "./Pipeline";
+import { History, Routines } from "./Planner";
+import { due } from "@/lib/pipeline";
 import { AccountsAndSettings } from "@/components/AccountsAndSettings";
 import { ContentStudio } from "@/components/ContentStudio";
 import { EngageAndLeads } from "@/components/EngageAndLeads";
@@ -16,7 +18,8 @@ import { ExecutionTimerBar } from "@/components/ExecutionTimerBar";
 import { MissionBoard } from "@/components/MissionBoard";
 import { TopicRadar } from "@/components/TopicRadar";
 import {
-  BRAND_META,
+  type BrandMeta,
+  type Prospect,
   type BrandId,
   type CommandOSState,
   type ContentFormat,
@@ -27,7 +30,19 @@ import {
   type RolloverMode,
 } from "@/types/command-os";
 
-type TabId = "mission" | "radar" | "studio" | "engage" | "accounts";
+const tabs = {
+  mission: {label:"Today", icon:CalendarCheck2},
+  routines: {label:"Routines",icon:Repeat2},
+  pipeline: {label:"Lead pipeline",icon:UsersRound},
+  studio: {label:"Content studio",icon:NotebookPen},
+  radar: {label:"Topic radar",icon:Radar},
+  engage: {label:"Outreach",icon:Send},
+  history: {label:"History",icon:HistoryIcon},
+  accounts: {label:"Settings",icon:Settings},
+};
+type TabId = keyof typeof tabs;
+type Editor = {type:"brand";brand?:BrandMeta} | {type:"task";brand:string;task?:DailyTask;sales?:boolean} |
+  {type:"lead";brand:string;lead?:Prospect};
 
 interface CommandOSAppProps {
   initialState: CommandOSState;
@@ -55,16 +70,16 @@ export function CommandOSApp({
   const [state, setState] = useState<CommandOSState>(initialState);
   const [activeTab, setActiveTab] = useState<TabId>("mission");
   const [brandFilter, setBrandFilter] = useState<BrandId | "all">("all");
-  const [focusedTask, setFocusedTask] = useState<DailyTask | null>(null);
+  const [focus, setFocus] = useState({ id: "", session: 0 });
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   async function mutate(
     url: string,
     method: "POST" | "PATCH" | "DELETE",
     body?: unknown
-  ): Promise<{ state: CommandOSState; createdIdea?: ContentIdea } | null> {
+  ): Promise<{ state: CommandOSState; createdIdea?: ContentIdea; brandId?: string } | null> {
     try {
-      const res = await apiJson<{ state: CommandOSState; createdIdea?: ContentIdea }>(url, {
+      const res = await apiJson<{ state: CommandOSState; createdIdea?: ContentIdea; brandId?: string }>(url, {
         method,
         body: body !== undefined ? JSON.stringify(body) : undefined,
       });
@@ -77,279 +92,136 @@ export function CommandOSApp({
     }
   }
 
-  const remainingTasks = state.tasks.filter((t) => !t.completed).length;
-  const inboxRadarCount = state.radar.filter((r) => r.status === "inbox").length;
-  const ideaCount = state.content.filter((c) => c.status !== "shipped").length;
-  const remainingOutreach = state.outreachQuotas.filter(
-    (q) => q.doneCount < q.targetCount
-  ).length;
-
-  const tabs: { id: TabId; label: string; mobileLabel: string; badge?: number; icon: React.ReactNode }[] = [
-    {
-      id: "mission",
-      label: "Dashboard",
-      mobileLabel: "Today",
-      badge: remainingTasks,
-      icon: <LayoutGrid className="h-4 w-4" />,
-    },
-    {
-      id: "radar",
-      label: "Radar",
-      mobileLabel: "Radar",
-      badge: inboxRadarCount,
-      icon: <Radar className="h-4 w-4" />,
-    },
-    {
-      id: "studio",
-      label: "Studio",
-      mobileLabel: "Ideas",
-      badge: ideaCount,
-      icon: <Layers className="h-4 w-4" />,
-    },
-    {
-      id: "engage",
-      label: "Outreach",
-      mobileLabel: "Outreach",
-      badge: remainingOutreach,
-      icon: <Send className="h-4 w-4" />,
-    },
-    {
-      id: "accounts",
-      label: "Setup",
-      mobileLabel: "Setup",
-      icon: <Settings2 className="h-4 w-4" />,
-    },
-  ];
-
-  async function handleQuickCapture(
-    mode: "radar" | "idea" | "task",
-    brand: BrandId,
-    text: string
-  ) {
-    if (mode === "radar") {
-      await mutate("/api/radar", "POST", {
-        brand,
-        title: text,
-        source: "Quick Capture",
-        angleNote: text,
-      });
-      return;
+  const [editor,setEditor] = useState<Editor|null>(null);
+  const [collapsed,setCollapsed] = useState(false);
+  const [dueOnly,setDueOnly] = useState(false);
+  const mobileMenu = useRef<HTMLDialogElement>(null);
+  const saving = useRef(false);
+  const date = state.settings.activeDate;
+  useEffect(()=>{
+    async function checkDate() {
+      if (new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Dubai"}).format(new Date())===date) return;
+      try {
+        const response = await apiJson<{state:CommandOSState}>("/api/state");
+        setState(response.state);
+      } catch {setErrorMsg("Could not load the new day. Refresh to retry.")}
     }
-    if (mode === "idea") {
-      await mutate("/api/content", "POST", {
-        brand,
-        format: "carousel",
-        title: text,
-        angle: text,
-      });
-      return;
-    }
-    await mutate("/api/tasks", "POST", {
-      title: text,
-      brand,
-      account:
-        brand === "synthex"
-          ? "synthex-x-fresh"
-          : brand === "codesstellar"
-            ? "codesstellar-linkedin-10k"
-            : "pratapai-hub",
-      block: "radar-create",
-      durationMin: 15,
-      isNonNegotiable: false,
-    });
+    window.addEventListener("focus",checkDate);
+    const timer = window.setInterval(checkDate,30000);
+    return ()=>{window.removeEventListener("focus",checkDate);window.clearInterval(timer)};
+  },[date]);
+
+  const brands = Object.values(state.brands);
+  const active = brands.filter(b=>!b.paused);
+  const defaultBrand = active[0]?.id ?? brands[0].id;
+  const allTasks = state.tasks.filter(t=>!state.brands[t.brand].paused);
+  const tasks = allTasks.filter(t=>brandFilter==="all" || t.brand===brandFilter);
+  const timerTask = allTasks.find(t=>t.id===focus.id);
+  const openTasks = allTasks.filter(t=>!t.completed);
+  const planned = allTasks.reduce((a,t)=>a+t.durationMin,0);
+  const budget = state.settings.dailyBudgetMinutes;
+  const dueCount = state.prospects.filter(p=>due(p,date) && !state.brands[p.brand].paused).length;
+
+  function go(tab:TabId, brand=brandFilter, onlyDue=false) {
+    setActiveTab(tab);
+    setBrandFilter(brand);
+    setDueOnly(onlyDue);
+    mobileMenu.current?.close();
+    window.scrollTo({top:0});
   }
+  function open(value:Editor) {
+    mobileMenu.current?.close();
+    setErrorMsg(null);
+    setEditor(value);
+  }
+  function edit(brand:string,task?:DailyTask,sales=false) {
+    open({type:"task",brand:brand==="all"?defaultBrand:brand,task,sales});
+  }
+  function lead(brand:string,item?:Prospect) {
+    open({type:"lead",brand:brand==="all"?defaultBrand:brand,lead:item});
+  }
+  const saveForm:Save = async (url,method,body)=>{
+    if (saving.current) return;
+    saving.current=true;
+    const result = await mutate(url,method,body);
+    saving.current=false;
+    if (!result) return;
+    if (result.brandId) {
+      const b = result.state.brands[result.brandId];
+      go("mission", b.paused?"all":b.id);
+    } else if (editor?.type==="task" && method!=="DELETE") {
+      const target = (body as {brand:string}).brand;
+      if (activeTab!=="routines" && activeTab!=="mission") go("mission",target);
+      else if (brandFilter!=="all" && brandFilter!==target) setBrandFilter(target);
+    } else if (editor?.type==="lead" && activeTab==="pipeline") {
+      const target = (body as {brand:string}).brand;
+      if (brandFilter!=="all" && target!==brandFilter) go("pipeline",target);
+    }
+    setEditor(null);
+  };
 
-  return (
-    <div className="min-h-screen flex flex-col">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:bg-[var(--ink)] focus:text-white focus:rounded-lg focus:text-xs focus:font-semibold"
-      >
-        Skip to main content
-      </a>
+  const navigation = <div className="nav-body">
+    <header>
+      <button className="wordmark" onClick={()=>go("mission","all")}>
+        <svg width="32" height="32" viewBox="0 0 36 36" aria-hidden="true">
+          <rect width="36" height="36" rx="10" fill="currentColor"/>
+          <path fill="white" d="M5 26 12 14h5l-7 12zm8 0L23 9h5L18 26zm8 0 6-10 3 5-3 5z"/>
+        </svg>Growth OS
+      </button>
+      <button className="icon-btn close-menu" aria-label="Close navigation" onClick={()=>mobileMenu.current?.close()}><X size={19}/></button>
+    </header>
+    <nav aria-label="Workspace">
+      <h3>Workspace</h3>
+      {(Object.keys(tabs) as TabId[]).filter(id=>id!=="accounts").map(id=>{
+        const {label,icon:Icon}=tabs[id];
+        const badge = id==="mission"?openTasks.length:id==="pipeline"?dueCount:0;
+        return <button key={id} aria-current={activeTab===id?"page":undefined} onClick={()=>go(id)}>
+          <Icon/>{label}{badge>0 && <small>{badge}</small>}
+        </button>;
+      })}
+      <h3>Brands<button className="icon-btn" aria-label="Add brand" onClick={()=>open({type:"brand"})}><Plus size={17}/></button></h3>
+      <button aria-pressed={brandFilter==="all"} onClick={()=>go(activeTab==="accounts"?"mission":activeTab,"all")}><Layers3/>All brands</button>
+      {brands.map(b=><button key={b.id} aria-pressed={b.id===brandFilter} title={b.paused?"Paused · click to manage":b.tagline} onClick={()=>b.paused?open({type:"brand",brand:b}):go(activeTab==="accounts"?"mission":activeTab,b.id)}>
+        <BrandIcon id={b.id}/><span>{b.name}</span>{b.paused && <CirclePause aria-label="Paused" className="paused"/>}
+      </button>)}
+    </nav>
+    <div className="nav-bottom">
+      <button className="budget" onClick={()=>go("accounts")} title="Adjust daily budget">
+        <span><Clock3 size={15}/>Daily budget</span>
+        <progress max={budget} value={planned} aria-label="Minutes planned"/>
+        <small>{planned} / {budget} min planned</small>
+      </button>
+      <button className="settings" onClick={()=>go("accounts")}><Settings size={18}/>Settings</button>
+      <div className="profile"><span>P</span><div><strong>Pratap</strong><p>Founder</p></div></div>
+    </div>
+  </div>;
 
-      {/* Clean Mobile-First Header */}
-      <header className="max-w-6xl w-full mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-2 sm:pb-3 no-print">
-        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 sm:h-11 sm:w-11 rounded-2xl bg-gradient-to-br from-[#38BDF8] via-[#FACC15] to-[#FB923C] border border-[var(--ink)]/20 flex items-center justify-center shadow-sm shrink-0">
-              <Zap className="h-5 w-5 text-[var(--ink)] fill-[#FDE047]" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--ink)] leading-none">
-                Growth OS
-              </h1>
-              <p className="text-[11px] sm:text-xs text-[var(--ink-muted)] mt-1 truncate">
-                Pratap AI / Synthex & Codesstellar •{" "}
-                <span className="tabular-nums">{state.settings.activeDate}</span>
-              </p>
-            </div>
+  return <BrandContext.Provider value={state.brands}>
+    <div className={"workspace"+(collapsed?" compact":"")}>
+      <a href="#main-content" className="skip">Skip to main content</a>
+      <aside>{navigation}</aside>
+      <dialog className="mobile-menu" ref={mobileMenu} onClick={e=>{if(e.target===e.currentTarget)mobileMenu.current?.close()}}>{navigation}</dialog>
+      <div className="canvas">
+        <header className="topbar">
+          <div className="crumb">
+            <button className="icon-btn menu-trigger" aria-label="Open navigation" onClick={()=>mobileMenu.current?.showModal()}><Menu size={20}/></button>
+            <button className="icon-btn collapse-trigger" aria-label="Toggle sidebar" onClick={()=>setCollapsed(!collapsed)}><PanelLeft size={18}/></button>
+            <i/><span>{brandFilter==="all" || activeTab==="accounts"?"Workspace":state.brands[brandFilter].name}</span>
+            <ChevronRight size={14}/><strong>{tabs[activeTab].label}</strong>
           </div>
-
-          {/* Horizontal Scroll Brand Pills on Mobile */}
-          <div
-            className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0"
-            role="group"
-            aria-label="Brand filter"
-          >
-            <button
-              type="button"
-              onClick={() => setBrandFilter("all")}
-              className={`h-8 px-3 rounded-full text-xs font-semibold border shrink-0 transition ${
-                brandFilter === "all"
-                  ? "bg-[var(--ink)] text-white border-[var(--ink)]"
-                  : "bg-white text-[var(--ink-secondary)] border-[var(--rule)] hover:border-[var(--ink)]"
-              }`}
-            >
-              All
-            </button>
-            {(["synthex", "codesstellar", "pratapai"] as const).map((bId) => {
-              const meta = BRAND_META[bId];
-              const active = brandFilter === bId;
-              return (
-                <button
-                  key={bId}
-                  type="button"
-                  onClick={() => setBrandFilter(bId)}
-                  style={
-                    active
-                      ? { backgroundColor: meta.accentHex, borderColor: meta.accentHex, color: "#fff" }
-                      : undefined
-                  }
-                  className={`h-8 px-3 rounded-full text-xs font-semibold border inline-flex items-center gap-1.5 shrink-0 transition ${
-                    active
-                      ? ""
-                      : "bg-white text-[var(--ink-secondary)] border-[var(--rule)] hover:border-[var(--ink)]"
-                  }`}
-                >
-                  <span
-                    className="h-1.5 w-1.5 rounded-full"
-                    style={{ backgroundColor: active ? "#fff" : meta.accentHex }}
-                  />
-                  {meta.shortName}
-                </button>
-              );
-            })}
+          <div className="top-actions">
+            <ExecutionTimerBar key={timerTask ? focus.session : date} task={timerTask} clear={()=>setFocus({id:"",session:0})}/>
+            <button className="primary" onClick={()=>edit(brandFilter)}><Plus size={18}/>Add task</button>
           </div>
-        </div>
-
-        {/* Desktop Pill Tabs */}
-        <nav aria-label="Workspace modules" className="hidden md:flex mt-4 flex-wrap items-center gap-1.5">
-          {tabs.map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`h-9 px-3.5 inline-flex items-center gap-2 rounded-full text-xs font-semibold border transition active:scale-[0.98] ${
-                  active
-                    ? "bg-[var(--ink)] text-white border-[var(--ink)] shadow-xs"
-                    : "bg-white text-[var(--ink-secondary)] border-[var(--rule)] hover:border-[var(--rule-strong)] hover:text-[var(--ink)]"
-                }`}
-              >
-                {tab.icon}
-                <span>{tab.label}</span>
-                {typeof tab.badge === "number" && (
-                  <span
-                    className={`text-[11px] px-1.5 rounded-full tabular-nums ${
-                      active
-                        ? "bg-white/20 text-white"
-                        : "bg-[var(--paper)] text-[var(--ink-secondary)]"
-                    }`}
-                  >
-                    {tab.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
-      </header>
-
-      <main
-        id="main-content"
-        className="flex-1 max-w-6xl w-full mx-auto px-3.5 sm:px-6 py-3 sm:py-4 pb-24 md:pb-8 space-y-5"
-      >
-        {errorMsg && (
-          <div
-            role="alert"
-            className="p-3 bg-[#FFF1F2] border border-[#F43F5E]/30 text-xs font-medium text-[#BE123C] rounded-2xl"
-          >
-            {errorMsg}
-          </div>
-        )}
-
-        <div className="no-print">
-          <ExecutionTimerBar
-            key={focusedTask?.id ?? "default-timer"}
-            tasks={state.tasks}
-            settings={state.settings}
-            focusedTask={focusedTask}
-            onClearFocusedTask={() => setFocusedTask(null)}
-          />
-        </div>
-
-        {activeTab === "mission" && (
-          <MissionBoard
-            tasks={state.tasks}
-            carryOverTasks={state.carryOverTasks}
-            habits={state.habits}
-            content={state.content}
-            engagement={state.engagement}
-            outreachQuotas={state.outreachQuotas}
-            creators={state.creators}
-            growthSuggestions={state.growthSuggestions}
-            hasLlmKey={
-              state.apiConfig.llmProvider !== "none" && Boolean(state.apiConfig.llmApiKey)
-            }
-            streakDays={state.settings.streakDays}
-            rolloverMode={state.settings.rolloverMode}
-            brandFilter={brandFilter}
-            onToggleTask={async (task: DailyTask) => {
-              await mutate(`/api/tasks/${task.id}`, "PATCH", {
-                completed: !task.completed,
-              });
-            }}
-            onDeleteTask={async (id: string) => {
-              await mutate(`/api/tasks/${id}`, "DELETE");
-            }}
-            onAddTask={async (input) => {
-              await mutate("/api/tasks", "POST", input);
-            }}
-            onResetDay={async () => {
-              await mutate("/api/tasks", "POST", { action: "reset-day" });
-            }}
-            onHandleCarryOver={async (id, action) => {
-              await mutate(
-                `/api/tasks/${id}`,
-                "PATCH",
-                action === "promote"
-                  ? { promoteCarryOver: true }
-                  : { dismissCarryOver: true }
-              );
-            }}
-            onToggleHabit={async (habitId, dayIndex) => {
-              await mutate("/api/habits", "PATCH", { habitId, dayIndex });
-            }}
-            onQuickCapture={handleQuickCapture}
-            onGenerateGrowthMoves={async () => {
-              await mutate("/api/growth-agent", "POST", {
-                action: "generate",
-                focusBrand: brandFilter,
-              });
-            }}
-            onAcceptGrowthMove={async (suggestionId) => {
-              await mutate("/api/growth-agent", "POST", {
-                action: "accept",
-                suggestionId,
-              });
-            }}
-            onFocusTask={(task) => setFocusedTask(task)}
-            onNavigateTab={(tab) => setActiveTab(tab)}
-          />
-        )}
-
+        </header>
+        <main id="main-content" key={activeTab+brandFilter}>
+          {errorMsg && !editor && <p className="alert" role="alert">{errorMsg}</p>}
+          {activeTab==="mission" && <MissionBoard state={state} brand={brandFilter} tasks={tasks}
+            manage={brand=>open({type:"brand",brand})} actions={{save:mutate,edit,lead,focus:task=>setFocus(prev=>({id:task.id,session:prev.session+1})),
+              pipeline:(brand,onlyDue)=>go("pipeline",brand,onlyDue), studio:brand=>go("studio",brand)}}/>}
+          {activeTab==="pipeline" && <Pipeline state={state} brand={brandFilter} edit={lead} onlyDue={dueOnly}/>}
+          {activeTab==="history" && <History state={state} brand={brandFilter}/>}
+          {activeTab==="routines" && <Routines state={state} brand={brandFilter} tasks={tasks} edit={edit} save={mutate}/>}
         {activeTab === "radar" && (
           <TopicRadar
             items={state.radar}
@@ -405,8 +277,8 @@ export function CommandOSApp({
 
         {activeTab === "engage" && (
           <EngageAndLeads
-            outreachQuotas={state.outreachQuotas}
-            engagement={state.engagement}
+            outreachQuotas={state.outreachQuotas.filter(q=>!state.brands[q.brand].paused)}
+            engagement={state.engagement.filter(e=>!state.brands[e.brand].paused)}
             brandFilter={brandFilter}
             onIncrementQuota={async (id, delta) => {
               await mutate("/api/outreach", "PATCH", { id, delta });
@@ -457,35 +329,17 @@ export function CommandOSApp({
             }}
           />
         )}
-      </main>
-
-      {/* Sticky Mobile Bottom Navigation Dock */}
-      <nav
-        aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 border-t border-[var(--rule-strong)] px-1.5 py-1.5 flex items-center justify-around shadow-[0_-4px_20px_rgba(17,24,39,0.06)] no-print"
-      >
-        {tabs.map((tab) => {
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`relative flex-1 min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-semibold transition ${
-                active ? "text-[var(--ink)] bg-[var(--paper)]" : "text-[var(--ink-muted)]"
-              }`}
-            >
-              {tab.icon}
-              <span>{tab.mobileLabel}</span>
-              {typeof tab.badge === "number" && tab.badge > 0 && (
-                <span className="absolute top-1 right-2.5 h-4 min-w-4 px-1 rounded-full bg-[#0EA5E9] text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
-                  {tab.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </nav>
+        </main>
+      </div>
+      {editor && <Modal error={errorMsg} close={()=>{setEditor(null);setErrorMsg(null)}} title={
+        editor.type==="brand"?(editor.brand?"Manage "+editor.brand.name:"Add brand"):
+        editor.type==="lead"?(editor.lead?"Edit lead":"Add lead"):(editor.task?"Edit task":"Add task")
+      }>
+        {editor.type==="brand" && <BrandForm brand={editor.brand}
+          audience={state.brandPlaybooks.find(p=>p.brand===editor.brand?.id)?.targetAudience} save={saveForm}/>}
+        {editor.type==="task" && <TaskForm {...editor} sales={!!editor.sales} repeat={activeTab==="routines"} save={saveForm}/>}
+        {editor.type==="lead" && <LeadForm {...editor} today={date} save={saveForm}/>}
+      </Modal>}
     </div>
-  );
+  </BrandContext.Provider>;
 }

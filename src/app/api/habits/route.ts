@@ -1,5 +1,5 @@
 import { errorJson, okJson, readJsonBody } from "@/lib/api-helpers";
-import { mutateStore, sanitizeStateForClient } from "@/lib/store";
+import { mutateStore } from "@/lib/store";
 
 interface ToggleHabitBody {
   habitId?: string;
@@ -26,5 +26,5 @@ export async function PATCH(request: Request) {
   if (!result) {
     return errorJson("Habit not found", 404);
   }
-  return okJson({ state: sanitizeStateForClient(state), habit: result });
+  return okJson({ state, habit: result });
 }

@@ -1,12 +1,15 @@
 @import "tailwindcss";
 
 :root {
-  --paper: #f6f7f9;
+  --font-sans: "Plus Jakarta Sans Variable", sans-serif;
+  --font-display: var(--font-sans);
+  --font-mono: monospace;
+  --paper: #f7f8fa;
   --paper-recessed: #eef1f5;
   --sheet: #ffffff;
   --ink: #111827;
   --ink-secondary: #4b5563;
-  --ink-muted: #8a94a6;
+  --ink-muted: #667085;
   --rule: rgba(17, 24, 39, 0.07);
   --rule-strong: rgba(17, 24, 39, 0.13);
 
@@ -30,9 +33,6 @@
   --color-ink-secondary: var(--ink-secondary);
   --color-ink-muted: var(--ink-muted);
 
-  --font-display: var(--font-display), system-ui, sans-serif;
-  --font-sans: var(--font-sans), system-ui, sans-serif;
-  --font-mono: var(--font-mono), monospace;
 }
 
 * {
@@ -58,51 +58,11 @@ body {
   font-family: var(--font-mono);
 }
 
-/* Soft Life-OS widget cards with subtle corner color washes */
-.widget-card {
-  background: var(--sheet);
-  border: 1px solid var(--rule);
-  border-radius: 18px;
-  box-shadow:
-    0 2px 6px -1px rgba(17, 24, 39, 0.04),
-    0 12px 28px -12px rgba(17, 24, 39, 0.07);
-}
-
-.widget-wash-sun {
-  background: radial-gradient(circle at 92% 12%, rgba(251, 191, 36, 0.22), transparent 55%), #ffffff;
-}
-
-.widget-wash-sky {
-  background: radial-gradient(circle at 88% 12%, rgba(56, 189, 248, 0.22), transparent 58%), #ffffff;
-}
-
-.widget-wash-mint {
-  background: radial-gradient(circle at 90% 15%, rgba(16, 185, 129, 0.20), transparent 58%), #ffffff;
-}
-
-.widget-wash-peach {
-  background: radial-gradient(circle at 86% 18%, rgba(249, 115, 22, 0.16), transparent 60%), #ffffff;
-}
-
-/* Keep compatibility alias for secondary modules */
-.card-sheet {
-  background: var(--sheet);
-  border: 1px solid var(--rule);
-  border-radius: 16px;
-  box-shadow:
-    0 2px 6px -1px rgba(17, 24, 39, 0.04),
-    0 10px 24px -12px rgba(17, 24, 39, 0.06);
-}
-
-.card-sheet-active {
+.widget-card, .card-sheet, .card-sheet-active {
   background: var(--sheet);
   border: 1px solid var(--rule-strong);
-  border-radius: 18px;
-  box-shadow:
-    0 4px 12px -2px rgba(17, 24, 39, 0.06),
-    0 16px 32px -12px rgba(17, 24, 39, 0.08);
+  border-radius: 14px;
 }
-
 @media print {
   body {
     background: #ffffff;
