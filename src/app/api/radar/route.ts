@@ -1,4 +1,4 @@
-import { errorJson, makeId, okJson, readJsonBody } from "@/lib/api-helpers";
+import { errorJson, makeId, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
 import { getTodayDateKey, mutateStore } from "@/lib/store";
 import type { BrandId, ContentFormat, RadarItem } from "@/types/command-os";
 
@@ -13,6 +13,9 @@ interface CreateRadarBody {
 }
 
 export async function POST(request: Request) {
+
+  const access = await requireStoreUser(request, true);
+  if ("response" in access) return access.response;
   const body = await readJsonBody<CreateRadarBody>(request);
   if (!body || !body.title?.trim()) {
     return errorJson("Topic title is required");
@@ -20,7 +23,7 @@ export async function POST(request: Request) {
 
   const todayKey = getTodayDateKey();
   const brand = body.brand ?? "synthex";
-  const { state, result } = await mutateStore((draft) => {
+  const { state, result } = await mutateStore(access.user.id, (draft) => {
     if (typeof brand !== "string" || !Object.hasOwn(draft.brands, brand)) return null;
     const item: RadarItem = {
       id: makeId("rad"),

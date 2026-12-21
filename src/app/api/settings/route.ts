@@ -1,4 +1,4 @@
-import { errorJson, okJson, readJsonBody } from "@/lib/api-helpers";
+import { errorJson, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
 import { mutateStore } from "@/lib/store";
 import type { RolloverMode } from "@/types/command-os";
 
@@ -8,12 +8,15 @@ interface PatchSettingsBody {
 }
 
 export async function PATCH(request: Request) {
+
+  const access = await requireStoreUser(request, true);
+  if ("response" in access) return access.response;
   const body = await readJsonBody<PatchSettingsBody>(request);
   if (!body) {
     return errorJson("Invalid JSON body");
   }
 
-  const { state } = await mutateStore((draft) => {
+  const { state } = await mutateStore(access.user.id, (draft) => {
     if (typeof body.dailyBudgetMinutes === "number") {
       draft.settings.dailyBudgetMinutes = Math.max(45, Math.min(180, body.dailyBudgetMinutes));
     }

@@ -1,4 +1,4 @@
-import { errorJson, makeId, okJson, readJsonBody } from "@/lib/api-helpers";
+import { errorJson, makeId, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
 import { pipelineGuide, suggestedDate } from "@/lib/pipeline";
 import { mutateStore } from "@/lib/store";
 import { leadStages, type Prospect } from "@/types/command-os";
@@ -14,6 +14,9 @@ function validDate(value: string) {
 }
 
 export async function POST(request: Request) {
+
+  const access = await requireStoreUser(request, true);
+  if ("response" in access) return access.response;
   const body = await readJsonBody<Prospect>(request);
   const name = clean(body?.name);
   if (!body || !name || !leadStages.includes(body.stage)) return errorJson("Enter a name and stage");
@@ -24,7 +27,7 @@ export async function POST(request: Request) {
     return errorJson("Choose a valid follow-up date");
   }
   const steps = Array.isArray(body.checked) ? body.checked : [];
-  const { state, result } = await mutateStore(draft => {
+  const { state, result } = await mutateStore(access.user.id, draft => {
     if (typeof body.brand !== "string" || !Object.hasOwn(draft.brands, body.brand)) return "Choose a brand";
     const index = draft.prospects.findIndex(p => p.id === body.id);
     if (body.id !== undefined && index < 0) return "Lead no longer exists";

@@ -1,4 +1,4 @@
-import { errorJson, okJson, readJsonBody } from "@/lib/api-helpers";
+import { errorJson, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
 import { parsePublicHttpUrl } from "@/lib/safe-url";
 import { mutateStore } from "@/lib/store";
 import type { LlmProvider, ScoutingProvider } from "@/types/command-os";
@@ -15,6 +15,9 @@ interface PatchApiConfigBody {
 }
 
 export async function PATCH(request: Request) {
+
+  const access = await requireStoreUser(request, true);
+  if ("response" in access) return access.response;
   const body = await readJsonBody<PatchApiConfigBody>(request);
   if (!body) return errorJson("Invalid JSON body");
 
@@ -25,7 +28,7 @@ export async function PATCH(request: Request) {
     }
   }
 
-  const { state } = await mutateStore((draft) => {
+  const { state } = await mutateStore(access.user.id, (draft) => {
     if (body.llmProvider) draft.apiConfig.llmProvider = body.llmProvider;
     if (typeof body.llmModel === "string") draft.apiConfig.llmModel = body.llmModel.trim();
     if (body.clearLlmKey) {

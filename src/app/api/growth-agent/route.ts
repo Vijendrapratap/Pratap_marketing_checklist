@@ -1,4 +1,4 @@
-import { errorJson, makeId, okJson, readJsonBody } from "@/lib/api-helpers";
+import { errorJson, makeId, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
 import { getTodayDateKey, mutateStore, readStore } from "@/lib/store";
 import {
   type BrandId,
@@ -197,6 +197,9 @@ Return STRICT JSON array of 4 concrete daily traction actions optimized for plat
 }
 
 export async function POST(request: Request) {
+
+  const access = await requireStoreUser(request, true);
+  if ("response" in access) return access.response;
   const body = await readJsonBody<GrowthAgentBody>(request);
   if (!body) return errorJson("Invalid JSON body");
 
@@ -204,7 +207,7 @@ export async function POST(request: Request) {
     if (!body.suggestionId) return errorJson("suggestionId is required");
     const todayKey = getTodayDateKey();
 
-    const { state, result } = await mutateStore((draft) => {
+    const { state, result } = await mutateStore(access.user.id, (draft) => {
       const suggestion = draft.growthSuggestions.find((g) => g.id === body.suggestionId);
       if (!suggestion || draft.brands[suggestion.brand].paused) return null;
 
@@ -253,7 +256,7 @@ export async function POST(request: Request) {
   }
 
   const focusBrand = body.focusBrand ?? "all";
-  const current = await readStore();
+  const current = await readStore(access.user.id);
   const brands = Object.fromEntries(Object.entries(current.brands).filter(
     ([id, brand]) => !brand.paused && (focusBrand === "all" || id === focusBrand)
   ));
@@ -267,7 +270,7 @@ export async function POST(request: Request) {
   const usedLiveModel = Boolean(aiSuggestions);
   const nextSuggestions = aiSuggestions ?? buildHeuristicSuggestions(scoped);
 
-  const { state } = await mutateStore((draft) => {
+  const { state } = await mutateStore(access.user.id, (draft) => {
     const otherBrands = draft.growthSuggestions.filter(g => !Object.hasOwn(brands, g.brand));
     draft.growthSuggestions = [...nextSuggestions, ...otherBrands];
   });

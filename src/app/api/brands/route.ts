@@ -1,4 +1,4 @@
-import { errorJson, makeId, okJson, readJsonBody } from "@/lib/api-helpers";
+import { errorJson, makeId, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
 import { dailyTasks, guides, makeRoutines } from "@/lib/routines";
 import { mutateStore } from "@/lib/store";
 
@@ -11,11 +11,14 @@ interface BrandInput {
 }
 
 export async function POST(request: Request) {
+
+  const access = await requireStoreUser(request, true);
+  if ("response" in access) return access.response;
   const body = await readJsonBody<BrandInput>(request);
   const name = typeof body?.name === "string" ? body.name.trim() : "";
   if (!body || !name || name.length > 60) return errorJson("Enter a brand name up to 60 characters");
   if (body.id !== undefined && typeof body.id !== "string") return errorJson("Invalid brand");
-  const { state, result } = await mutateStore(draft => {
+  const { state, result } = await mutateStore(access.user.id, draft => {
     if (Object.values(draft.brands).some(b => b.id !== body.id && b.name.toLowerCase() === name.toLowerCase())) return null;
     if (body.id) {
       if (!Object.hasOwn(draft.brands, body.id)) return null;

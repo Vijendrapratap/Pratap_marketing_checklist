@@ -228,6 +228,18 @@ dialog::backdrop {background:#13244060}
 .editor textarea,.notes textarea {resize:vertical;display:block}
 .search {max-width:400px}
 
+.auth-screen {min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--soft)}
+.auth-card {width:min(420px,100%);background:white;border:1px solid var(--line);border-radius:16px;padding:28px 26px;box-shadow:var(--shadow)}
+.auth-kicker {color:var(--blue);font-weight:740;letter-spacing:-.4px;margin-bottom:8px}
+.auth-card h1 {font-size:28px;letter-spacing:-1px;margin:0 0 8px}
+.auth-copy {color:var(--quiet);line-height:1.55;margin-bottom:18px}
+.auth-card form {display:grid;gap:14px}
+.auth-card label {display:grid;gap:6px;font-size:12px;font-weight:650;color:#384458}
+.auth-card input {width:100%;min-height:42px;border:1px solid #d8dee8;border-radius:8px;padding:9px 11px;font-size:14px}
+.auth-card .primary {width:100%;margin-top:4px}
+.auth-card .text-link {margin-top:14px}
+.profile strong {overflow-wrap:anywhere}
+
 @media (max-width:1120px) {
   .workspace {--rail:208px}
   .task-open {grid-template-columns:21px minmax(0,1fr) 60px 100px 72px 17px;column-gap:10px}

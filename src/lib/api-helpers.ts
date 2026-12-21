@@ -1,4 +1,7 @@
 import { NextResponse } from "next/server";
+import { rejectCrossSite } from "@/lib/csrf";
+import { userIdFromRequest } from "@/lib/session";
+import { findUserById, type UserRecord } from "@/lib/users";
 
 export function okJson<T>(data: T, status = 200) {
   return NextResponse.json(data, { status });
@@ -18,4 +21,19 @@ export async function readJsonBody<T>(request: Request): Promise<T | null> {
 
 export function makeId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+export async function requireStoreUser(
+  request: Request,
+  write: boolean,
+): Promise<{ user: UserRecord } | { response: NextResponse }> {
+  if (write) {
+    const blocked = rejectCrossSite(request);
+    if (blocked) return { response: blocked };
+  }
+  const userId = userIdFromRequest(request);
+  if (!userId) return { response: errorJson("Unauthorized", 401) };
+  const user = await findUserById(userId);
+  if (!user) return { response: errorJson("Unauthorized", 401) };
+  return { user };
 }

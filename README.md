@@ -25,15 +25,17 @@ Open [localhost:3030](http://localhost:3030). On smaller screens, open the menu 
 
 Use **+** next to Brands to create a brand and select its daily guides. Use the three-dot menu on Today to rename a brand, change its audience, or pause it. Select a paused brand in the sidebar to resume it. Paused brands retain their routines and leads and stay off Today.
 
-## Workspace storage
+## Accounts and workspace storage
 
-Development uses an embedded Postgres database in `.pglite/`. Run one development server per database directory. On first access, an empty local database imports the existing `data/command-os.json` if present. Set `COMMAND_OS_DATA_DIR` to select a different legacy import directory. The original file stays in place. Subsequent changes go to the database.
+Sign up with an email and password. Each signed-in person gets a private workspace that starts from the starter checklist. Sessions use an httpOnly cookie signed with `SESSION_SECRET`. Set that variable in production. Local development generates a process secret when it is unset.
 
-Set `DATABASE_URL` for persistent Postgres storage in production. The build runs `scripts/migrate.mjs` after Next.js compiles. Use `DATABASE_URL_UNPOOLED` for migrations if the main URL uses a transaction pooler. Local JSON data is never imported into a hosted database. Without a database URL, a local production preview uses a temporary in-memory database. Published Cursor apps require a database URL.
+Development uses an embedded Postgres database in `.pglite/`. Run one development server per database directory. New accounts start from seed data and do not import `data/command-os.json` or the old shared workspace row.
+
+Set `DATABASE_URL` for persistent Postgres storage in production. The build runs `scripts/migrate.mjs` after Next.js compiles. Use `DATABASE_URL_UNPOOLED` for migrations if the main URL uses a transaction pooler. Without a database URL, a local production preview uses a temporary in-memory database. Published Cursor apps require a database URL.
 
 The calendar follows Dubai time. On the first visit or refresh after midnight, the previous checklist moves to History, active routines start fresh, and outreach counters reset. **Carry-Over** keeps up to 12 unfinished one-off tasks for review. **Fresh Reset** leaves them in History. Weekly habits reset on Monday.
 
-The app has no sign-in. Keep it on a trusted machine. API keys are stored in plaintext in the server database and masked in browser responses. If you configure a model, **Suggest actions** can send brand, platform, and radar details to the selected provider. The built-in strategy works without a model. Scouting keys and feed URLs are configuration only. Radar entries are manual.
+API keys are stored in plaintext in the server database and masked in browser responses. If you configure a model, **Suggest actions** can send brand, platform, and radar details to the selected provider. The built-in strategy works without a model. Scouting keys and feed URLs are configuration only. Radar entries are manual.
 
 ## Verify changes
 

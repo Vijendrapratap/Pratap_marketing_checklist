@@ -1,4 +1,4 @@
-import { errorJson, makeId, okJson, readJsonBody } from "@/lib/api-helpers";
+import { errorJson, makeId, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
 import { mutateStore } from "@/lib/store";
 import type { AccountId, BrandId, EngagementTarget } from "@/types/command-os";
 
@@ -13,13 +13,16 @@ interface CreateEngageBody {
 }
 
 export async function POST(request: Request) {
+
+  const access = await requireStoreUser(request, true);
+  if ("response" in access) return access.response;
   const body = await readJsonBody<CreateEngageBody>(request);
   if (!body || !body.handleOrName?.trim()) {
     return errorJson("Target handle or name is required");
   }
 
   const brand = body.brand ?? "codesstellar";
-  const { state, result } = await mutateStore((draft) => {
+  const { state, result } = await mutateStore(access.user.id, (draft) => {
     if (typeof brand !== "string" || !Object.hasOwn(draft.brands, brand) || draft.brands[brand].paused) return null;
     const target: EngagementTarget = {
       id: makeId("eng"),

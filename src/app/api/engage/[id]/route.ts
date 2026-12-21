@@ -1,4 +1,4 @@
-import { errorJson, okJson, readJsonBody } from "@/lib/api-helpers";
+import { errorJson, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
 import { getTodayDateKey, mutateStore } from "@/lib/store";
 
 interface PatchEngageBody {
@@ -11,13 +11,16 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+
+  const access = await requireStoreUser(request, true);
+  if ("response" in access) return access.response;
   const { id } = await params;
   const body = await readJsonBody<PatchEngageBody>(request);
   if (!body) {
     return errorJson("Invalid JSON body");
   }
 
-  const { state, result } = await mutateStore((draft) => {
+  const { state, result } = await mutateStore(access.user.id, (draft) => {
     const target = draft.engagement.find((e) => e.id === id);
     if (!target) return null;
     if (typeof body.commentedToday === "boolean") {
@@ -40,11 +43,14 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+
+  const access = await requireStoreUser(request, true);
+  if ("response" in access) return access.response;
   const { id } = await params;
-  const { state, result } = await mutateStore((draft) => {
+  const { state, result } = await mutateStore(access.user.id, (draft) => {
     const before = draft.engagement.length;
     draft.engagement = draft.engagement.filter((e) => e.id !== id);
     return before !== draft.engagement.length;

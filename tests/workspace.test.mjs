@@ -8,13 +8,32 @@ import next from "next";
 process.env.DATABASE_URL = "";
 process.env.CURSOR_APP_ID = "";
 process.env.NODE_ENV = "production";
+process.env.SESSION_SECRET = "workspace-test-session-secret";
 const app = next({ dev: false });
 const server = createServer(app.getRequestHandler());
 let seed;
+let cookie = "";
+let userId = "";
+
+function origin() {
+  return `http://127.0.0.1:${server.address().port}`;
+}
+
+function cookieFrom(res) {
+  const parts = typeof res.headers.getSetCookie === "function" ? res.headers.getSetCookie() : [];
+  const match = parts.map((part) => part.split(";")[0]).find((part) => part.startsWith("growth_os_session="));
+  return match ?? "";
+}
 
 async function api(path, method = "GET", body, expected = 200) {
-  const res = await fetch(`http://127.0.0.1:${server.address().port}/api/${path}`, {
-    method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  const headers = {
+    "Content-Type": "application/json",
+    "Sec-Fetch-Site": "same-origin",
+    Origin: origin(),
+  };
+  if (cookie) headers.Cookie = cookie;
+  const res = await fetch(`${origin()}/api/${path}`, {
+    method, headers, body: body === undefined ? undefined : JSON.stringify(body),
   });
   assert.equal(res.status, expected, `${method} ${path} returned ${res.status}`);
   return res.json();
@@ -22,13 +41,38 @@ async function api(path, method = "GET", body, expected = 200) {
 
 async function fixture(state) {
   const db = await globalThis.dbLocal;
-  await db.query("update command_os_state set document = $1::jsonb where id = 'default'", [JSON.stringify(state)]);
+  await db.query(
+    "update command_os_workspaces set document = $1::jsonb where user_id = $2",
+    [JSON.stringify(state), userId],
+  );
 }
 
 before(async () => {
   await app.prepare();
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
+
+  const signedOut = await fetch(`${origin()}/api/state`);
+  assert.equal(signedOut.status, 401);
+  const signedOutBody = await signedOut.json();
+  assert.equal(signedOutBody.state, undefined);
+
+  const signup = await fetch(`${origin()}/api/auth/signup`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Sec-Fetch-Site": "same-origin",
+      Origin: origin(),
+    },
+    body: JSON.stringify({ email: "owner@example.com", password: "password1" }),
+  });
+  assert.equal(signup.status, 200);
+  cookie = cookieFrom(signup);
+  assert.ok(cookie.startsWith("growth_os_session="));
+  const db = await globalThis.dbLocal;
+  const users = await db.query("select id from users where email = $1", ["owner@example.com"]);
+  userId = users.rows[0].id;
+
   seed = (await api("state")).state;
   assert.equal(seed.tasks.length, 15);
   assert.equal(seed.tasks.reduce((sum, task) => sum + task.durationMin, 0), 90);
@@ -59,7 +103,7 @@ test("migrating a same-day checklist retains notes, custom tasks and private key
   const result = await api("tasks/custom", "PATCH", { completed: true });
   assert.ok(!JSON.stringify(result).includes(old.apiConfig.llmApiKey));
   const db = await globalThis.dbLocal;
-  const { rows } = await db.query("select document from command_os_state where id = 'default'");
+  const { rows } = await db.query("select document from command_os_workspaces where user_id = $1", [userId]);
   assert.equal(rows[0].document.apiConfig.llmApiKey, old.apiConfig.llmApiKey);
 });
 
@@ -143,4 +187,24 @@ test("brand suggestions respect the selected radar and retain other brands' idea
   assert.ok(state.growthSuggestions.some(g => g.brand === "synthex"));
   const accepted = await api("growth-agent", "POST", { action: "accept", suggestionId: idea.id });
   assert.equal(accepted.state.content[0].title, idea.title);
+});
+
+test("a second account starts from seed data and cannot read the first workspace", async () => {
+  await api("tasks", "POST", { title: "Private task" }, 201);
+  const other = await fetch(`${origin()}/api/auth/signup`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Sec-Fetch-Site": "same-origin",
+      Origin: origin(),
+    },
+    body: JSON.stringify({ email: "other@example.com", password: "password1" }),
+  });
+  assert.equal(other.status, 200);
+  const otherCookie = cookieFrom(other);
+  const res = await fetch(`${origin()}/api/state`, { headers: { Cookie: otherCookie } });
+  assert.equal(res.status, 200);
+  const { state } = await res.json();
+  assert.equal(state.tasks.length, 15);
+  assert.ok(!state.tasks.some(task => task.title === "Private task"));
 });

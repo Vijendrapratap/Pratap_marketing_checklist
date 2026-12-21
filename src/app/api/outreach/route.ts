@@ -1,4 +1,4 @@
-import { errorJson, makeId, okJson, readJsonBody } from "@/lib/api-helpers";
+import { errorJson, makeId, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
 import { mutateStore } from "@/lib/store";
 import type { BrandId, OutreachQuota } from "@/types/command-os";
 
@@ -17,13 +17,16 @@ interface PatchQuotaBody {
 }
 
 export async function POST(request: Request) {
+
+  const access = await requireStoreUser(request, true);
+  if ("response" in access) return access.response;
   const body = await readJsonBody<CreateQuotaBody>(request);
   if (!body || !body.title?.trim()) {
     return errorJson("Target title is required");
   }
 
   const brand = body.brand ?? "pratapai";
-  const { state, result } = await mutateStore((draft) => {
+  const { state, result } = await mutateStore(access.user.id, (draft) => {
     if (typeof brand !== "string" || !Object.hasOwn(draft.brands, brand) || draft.brands[brand].paused) return null;
     const quota: OutreachQuota = {
       id: makeId("oq"),
@@ -43,12 +46,15 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+
+  const access = await requireStoreUser(request, true);
+  if ("response" in access) return access.response;
   const body = await readJsonBody<PatchQuotaBody>(request);
   if (!body || !body.id) {
     return errorJson("Quota id is required");
   }
 
-  const { state, result } = await mutateStore((draft) => {
+  const { state, result } = await mutateStore(access.user.id, (draft) => {
     const quota = draft.outreachQuotas.find((q) => q.id === body.id);
     if (!quota) return null;
     if (typeof body.delta === "number") {
@@ -66,11 +72,14 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+
+  const access = await requireStoreUser(request, true);
+  if ("response" in access) return access.response;
   const url = new URL(request.url);
   const id = url.searchParams.get("id");
   if (!id) return errorJson("id query param is required");
 
-  const { state, result } = await mutateStore((draft) => {
+  const { state, result } = await mutateStore(access.user.id, (draft) => {
     const before = draft.outreachQuotas.length;
     draft.outreachQuotas = draft.outreachQuotas.filter((q) => q.id !== id);
     return before !== draft.outreachQuotas.length;

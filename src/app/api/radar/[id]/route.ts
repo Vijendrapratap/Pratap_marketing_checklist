@@ -1,4 +1,4 @@
-import { errorJson, makeId, okJson, readJsonBody } from "@/lib/api-helpers";
+import { errorJson, makeId, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
 import { getTodayDateKey, mutateStore } from "@/lib/store";
 import {
   type AccountId,
@@ -22,6 +22,9 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+
+  const access = await requireStoreUser(request, true);
+  if ("response" in access) return access.response;
   const { id } = await params;
   const body = await readJsonBody<PatchRadarBody>(request);
   if (!body) {
@@ -29,7 +32,7 @@ export async function PATCH(
   }
 
   const todayKey = getTodayDateKey();
-  const { state, result } = await mutateStore((draft) => {
+  const { state, result } = await mutateStore(access.user.id, (draft) => {
     const item = draft.radar.find((r) => r.id === id);
     if (!item) return null;
 

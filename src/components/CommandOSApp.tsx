@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   CalendarCheck2, ChevronRight, CirclePause, Clock3, History as HistoryIcon,
   Layers3, Menu, NotebookPen, PanelLeft, Plus, Radar, Repeat2, Send, Settings,
@@ -47,6 +48,7 @@ type Editor = {type:"brand";brand?:BrandMeta} | {type:"task";brand:string;task?:
 interface CommandOSAppProps {
   initialState: CommandOSState;
   initialEnvReadiness: Record<string, boolean>;
+  userEmail: string;
 }
 
 async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -57,6 +59,9 @@ async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
       ...(init?.headers ?? {}),
     },
   });
+  if (res.status === 401) {
+    throw new Error("Sign in required");
+  }
   if (!res.ok) {
     const err = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(err.error || `Request failed (${res.status})`);
@@ -66,7 +71,9 @@ async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
 
 export function CommandOSApp({
   initialState,
+  userEmail,
 }: CommandOSAppProps) {
+  const router = useRouter();
   const [state, setState] = useState<CommandOSState>(initialState);
   const [activeTab, setActiveTab] = useState<TabId>("mission");
   const [brandFilter, setBrandFilter] = useState<BrandId | "all">("all");
@@ -87,6 +94,11 @@ export function CommandOSApp({
       setErrorMsg(null);
       return res;
     } catch (err) {
+      if (err instanceof Error && err.message === "Sign in required") {
+        router.push("/");
+        router.refresh();
+        return null;
+      }
       setErrorMsg(err instanceof Error ? err.message : "Action failed");
       return null;
     }
@@ -104,12 +116,19 @@ export function CommandOSApp({
       try {
         const response = await apiJson<{state:CommandOSState}>("/api/state");
         setState(response.state);
-      } catch {setErrorMsg("Could not load the new day. Refresh to retry.")}
+      } catch (err) {
+        if (err instanceof Error && err.message === "Sign in required") {
+          router.push("/");
+          router.refresh();
+          return;
+        }
+        setErrorMsg("Could not load the new day. Refresh to retry.");
+      }
     }
     window.addEventListener("focus",checkDate);
     const timer = window.setInterval(checkDate,30000);
     return ()=>{window.removeEventListener("focus",checkDate);window.clearInterval(timer)};
-  },[date]);
+  },[date, router]);
 
   const brands = Object.values(state.brands);
   const active = brands.filter(b=>!b.paused);
@@ -192,7 +211,12 @@ export function CommandOSApp({
         <small>{planned} / {budget} min planned</small>
       </button>
       <button className="settings" onClick={()=>go("accounts")}><Settings size={18}/>Settings</button>
-      <div className="profile"><span>P</span><div><strong>Pratap</strong><p>Founder</p></div></div>
+      <div className="profile"><span>{userEmail.slice(0, 1).toUpperCase()}</span><div><strong>{userEmail}</strong><p>Signed in</p></div></div>
+      <button className="settings" onClick={async ()=>{
+        await fetch("/api/auth/logout", { method: "POST" });
+        router.push("/");
+        router.refresh();
+      }}>Log out</button>
     </div>
   </div>;
 

@@ -1,4 +1,4 @@
-import { errorJson, makeId, okJson, readJsonBody } from "@/lib/api-helpers";
+import { errorJson, makeId, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
 import { mutateStore } from "@/lib/store";
 import type { BrandId, CreatorWatch } from "@/types/command-os";
 
@@ -19,13 +19,16 @@ interface PatchCreatorBody {
 }
 
 export async function POST(request: Request) {
+
+  const access = await requireStoreUser(request, true);
+  if ("response" in access) return access.response;
   const body = await readJsonBody<CreateCreatorBody>(request);
   if (!body || !body.name?.trim()) {
     return errorJson("Creator name is required");
   }
 
   const brand = body.brand ?? "synthex";
-  const { state, result } = await mutateStore((draft) => {
+  const { state, result } = await mutateStore(access.user.id, (draft) => {
     if (typeof brand !== "string" || !Object.hasOwn(draft.brands, brand)) return null;
     const creator: CreatorWatch = {
       id: makeId("cr"),
@@ -46,12 +49,15 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+
+  const access = await requireStoreUser(request, true);
+  if ("response" in access) return access.response;
   const body = await readJsonBody<PatchCreatorBody>(request);
   if (!body || !body.id) {
     return errorJson("Creator id is required");
   }
 
-  const { state, result } = await mutateStore((draft) => {
+  const { state, result } = await mutateStore(access.user.id, (draft) => {
     const creator = draft.creators.find((c) => c.id === body.id);
     if (!creator) return null;
     if (typeof body.talkingAbout === "string") creator.talkingAbout = body.talkingAbout;
@@ -66,11 +72,14 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+
+  const access = await requireStoreUser(request, true);
+  if ("response" in access) return access.response;
   const url = new URL(request.url);
   const id = url.searchParams.get("id");
   if (!id) return errorJson("id query param is required");
 
-  const { state, result } = await mutateStore((draft) => {
+  const { state, result } = await mutateStore(access.user.id, (draft) => {
     const before = draft.creators.length;
     draft.creators = draft.creators.filter((c) => c.id !== id);
     return before !== draft.creators.length;

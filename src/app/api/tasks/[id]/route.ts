@@ -1,4 +1,4 @@
-import { errorJson, okJson, readJsonBody } from "@/lib/api-helpers";
+import { errorJson, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
 import { mutateStore } from "@/lib/store";
 import { complete, updateDefinition, type TaskInput } from "@/lib/tasks";
 
@@ -13,6 +13,9 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+
+  const access = await requireStoreUser(request, true);
+  if ("response" in access) return access.response;
   const { id } = await params;
   const body = await readJsonBody<PatchTaskBody>(request);
   if (!body) {
@@ -22,7 +25,7 @@ export async function PATCH(
     return errorJson("Task title is required");
   }
 
-  const { state, result } = await mutateStore((draft) => {
+  const { state, result } = await mutateStore(access.user.id, (draft) => {
     if (body.promoteCarryOver) {
       const idx = draft.carryOverTasks.findIndex((t) => t.id === id);
       if (idx === -1) return null;
@@ -71,11 +74,14 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+
+  const access = await requireStoreUser(request, true);
+  if ("response" in access) return access.response;
   const { id } = await params;
-  const { state, result } = await mutateStore((draft) => {
+  const { state, result } = await mutateStore(access.user.id, (draft) => {
     const routineId = draft.tasks.find(t => t.id === id)?.routineId;
     if (routineId) draft.routines = draft.routines.filter(r => r.id !== routineId);
     const before = draft.tasks.length;

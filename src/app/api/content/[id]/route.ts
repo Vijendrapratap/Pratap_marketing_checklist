@@ -1,4 +1,4 @@
-import { errorJson, okJson, readJsonBody } from "@/lib/api-helpers";
+import { errorJson, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
 import { mutateStore } from "@/lib/store";
 import type { ContentIdea } from "@/types/command-os";
 
@@ -10,13 +10,16 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+
+  const access = await requireStoreUser(request, true);
+  if ("response" in access) return access.response;
   const { id } = await params;
   const body = await readJsonBody<PatchIdeaBody>(request);
   if (!body) {
     return errorJson("Invalid JSON body");
   }
 
-  const { state, result } = await mutateStore((draft) => {
+  const { state, result } = await mutateStore(access.user.id, (draft) => {
     const idea = draft.content.find((c) => c.id === id);
     if (!idea) return null;
     if (body.brand !== undefined && (typeof body.brand !== "string" || !Object.hasOwn(draft.brands, body.brand))) {
@@ -33,11 +36,14 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+
+  const access = await requireStoreUser(request, true);
+  if ("response" in access) return access.response;
   const { id } = await params;
-  const { state, result } = await mutateStore((draft) => {
+  const { state, result } = await mutateStore(access.user.id, (draft) => {
     const before = draft.content.length;
     draft.content = draft.content.filter((c) => c.id !== id);
     return before !== draft.content.length;

@@ -1,4 +1,4 @@
-import { errorJson, okJson, readJsonBody } from "@/lib/api-helpers";
+import { errorJson, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
 import { mutateStore } from "@/lib/store";
 import type { BrandId, BrandPlaybook } from "@/types/command-os";
 
@@ -13,12 +13,15 @@ interface PatchPlaybookBody {
 }
 
 export async function PATCH(request: Request) {
+
+  const access = await requireStoreUser(request, true);
+  if ("response" in access) return access.response;
   const body = await readJsonBody<PatchPlaybookBody>(request);
   if (!body || !body.brand) {
     return errorJson("brand is required");
   }
 
-  const { state, result } = await mutateStore((draft) => {
+  const { state, result } = await mutateStore(access.user.id, (draft) => {
     const pb = draft.brandPlaybooks.find((p) => p.brand === body.brand);
     if (!pb) return null;
     const fields: (keyof Omit<BrandPlaybook, "brand">)[] = [

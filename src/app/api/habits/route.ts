@@ -1,4 +1,4 @@
-import { errorJson, okJson, readJsonBody } from "@/lib/api-helpers";
+import { errorJson, okJson, readJsonBody, requireStoreUser } from "@/lib/api-helpers";
 import { mutateStore } from "@/lib/store";
 
 interface ToggleHabitBody {
@@ -7,6 +7,9 @@ interface ToggleHabitBody {
 }
 
 export async function PATCH(request: Request) {
+
+  const access = await requireStoreUser(request, true);
+  if ("response" in access) return access.response;
   const body = await readJsonBody<ToggleHabitBody>(request);
   if (!body || !body.habitId || typeof body.dayIndex !== "number") {
     return errorJson("habitId and dayIndex are required");
@@ -16,7 +19,7 @@ export async function PATCH(request: Request) {
     return errorJson("dayIndex must be 0..6");
   }
 
-  const { state, result } = await mutateStore((draft) => {
+  const { state, result } = await mutateStore(access.user.id, (draft) => {
     const habit = draft.habits.find((h) => h.id === body.habitId);
     if (!habit) return null;
     habit.days[idx] = !habit.days[idx];
